@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { isAxiosError } from 'axios';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -15,7 +14,7 @@ import {
 import type { NodeControl } from '@/interfaces/node-control';
 import type { RackStatus } from '@/interfaces/rack-summary';
 import { formatDate } from '@/lib/utils';
-import { NodeCommandRejectedError } from '../../actions/send-node-command-action';
+import { nodeCommandErrorMessage } from '../../actions/send-node-command-action';
 import { useNodeControl } from '../../hooks/use-node-control';
 import { useSendNodeCommand } from '../../hooks/use-send-node-command';
 
@@ -36,16 +35,6 @@ const calibrationLabel = (control: NodeControl | undefined) => {
     default:
       return control?.calibrated ? 'Calibrado' : 'Sin calibrar';
   }
-}
-
-const errorMessage = (error: unknown) => {
-  if (error instanceof NodeCommandRejectedError) return 'El nodo rechazó el comando. Puede haber una calibración en curso.';
-  if (isAxiosError(error)) {
-    const code = error.response?.status;
-    if (code === 409) return 'El nodo está sin conexión.';
-    if (code === 408 || code === 504 || error.code === 'ECONNABORTED') return 'El nodo no respondió a tiempo.';
-  }
-  return 'No se pudo enviar el comando.';
 }
 
 export const NodeControlCard = ({ nodeId, status }: Props) => {
@@ -119,7 +108,7 @@ export const NodeControlCard = ({ nodeId, status }: Props) => {
           </Dialog>
         </div>
 
-        {isError && <p className="text-sm text-destructive">{errorMessage(error)}</p>}
+        {isError && <p className="text-sm text-destructive">{nodeCommandErrorMessage(error)}</p>}
         {isSuccess && variables?.method === 'silenceAlarm' && (
           <p className="text-sm text-muted-foreground">Alarma silenciada.</p>
         )}

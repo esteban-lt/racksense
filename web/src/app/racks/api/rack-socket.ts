@@ -22,4 +22,23 @@ export const rackSocket = {
       },
       ({ data, update }) => onUpdate(update ?? data?.data ?? []),
     ),
+
+  // Notifies when any of the node's control attributes changes (calibration, service state, assignment)
+  subscribeToNodeControl: (nodeId: string, keys: string[], onChange: () => void) => {
+    const latestValues = keys.map((key) => ({ type: 'CLIENT_ATTRIBUTE', key }));
+    return thingsboardSocket.subscribe(
+      {
+        type: 'ENTITY_DATA',
+        query: {
+          entityFilter: { type: 'entityList', entityType: 'DEVICE', entityList: [nodeId] },
+          pageLink: { page: 0, pageSize: 1 },
+          latestValues,
+        },
+        latestCmd: { keys: latestValues },
+      },
+      ({ update }) => {
+        if (update?.length) onChange();
+      },
+    );
+  },
 };
