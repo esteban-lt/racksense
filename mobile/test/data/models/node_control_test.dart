@@ -72,4 +72,57 @@ void main() {
     expect(isRecent(at, at.add(const Duration(minutes: 2))), isFalse);
     expect(isRecent(null, at), isFalse);
   });
+
+  test('bleNameForMac uses the last 4 hex digits of the MAC', () {
+    expect(bleNameForMac('24:6f:28:a1:b2:c3'), 'RackSense-B2C3');
+  });
+
+  group('BleNodeStatus.fromJson', () {
+    test('reads the state and a waiting request with the time left', () {
+      final status = BleNodeStatus.fromJson({
+        's': 'ok',
+        'svc': 'operational',
+        'req': {'to': 'maintenance', 'st': 'waiting', 'ch': 'ble', 'exp': 24},
+        'c': 3,
+        'wifi': false,
+      }, at);
+
+      expect(status.serviceState, ServiceState.operational);
+      expect(status.request?.status, ServiceRequestStatus.waiting);
+      expect(status.request?.channel, 'ble');
+      expect(secondsLeft(status.request!.updatedAt, at), 24);
+      expect(status.commandCount, 3);
+      expect(status.error, isNull);
+      expect(status.hasWifi, isFalse);
+    });
+
+    test('keeps the time a finished request was first seen', () {
+      final json = {
+        'svc': 'maintenance',
+        'req': {'to': 'maintenance', 'st': 'applied', 'ch': 'ble'},
+        'c': 3,
+        'err': 'already in that state',
+      };
+      final first = BleNodeStatus.fromJson(json, at);
+      final later = BleNodeStatus.fromJson(json, at.add(const Duration(seconds: 5)), previous: first);
+
+      expect(later.request?.updatedAt, at);
+      expect(later.error, 'already in that state');
+    });
+
+    test('has no request when the node has none', () {
+      expect(BleNodeStatus.fromJson({'svc': 'damaged', 'c': 0}, at).request, isNull);
+    });
+  });
+
+  test('withBle takes the service state from BLE and keeps the rest', () {
+    final control = NodeControl(buzzerEnabled: false, mac: '24:6F:28:A1:B2:C3', assignUpdatedAt: at);
+    final ble = BleNodeStatus.fromJson({'svc': 'damaged', 'c': 1}, at);
+
+    final merged = control.withBle(ble);
+
+    expect(merged.serviceState, ServiceState.damaged);
+    expect(merged.buzzerEnabled, isFalse);
+    expect(merged.mac, control.mac);
+  });
 }
