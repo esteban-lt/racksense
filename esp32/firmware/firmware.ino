@@ -9,12 +9,13 @@
 #include <MFRC522.h>
 #include <ArduinoJson.h>
 #include <DHT.h>
+#include <NimBLEDevice.h>   // NimBLE-Arduino 2.x
 #include <time.h>
 
 // Credentials live in secrets.h (copy secrets.example.h)
 #include "secrets.h"
 
-const char* FIRMWARE_VERSION = "1.2.0";
+const char* FIRMWARE_VERSION = "1.3.0";
 
 const int PIN_SDA = 21;
 const int PIN_SCL = 22;
@@ -59,6 +60,14 @@ const unsigned long SERVICE_REQUEST_MS = 30000;   // time to confirm a state cha
 const unsigned long ASSIGN_WINDOW_MS = 30000;     // time to read the rack tag after assignRack
 const unsigned long CARD_COOLDOWN_MS = 2000;      // the same card is ignored for this long
 const unsigned int MAX_REASON_LENGTH = 60;
+const unsigned long BLE_STATUS_MS = 1000;      // the BLE status is rebuilt this often and notified if it changed
+const unsigned long BLE_HEARTBEAT_MS = 5000;   // and notified at least this often
+
+// Own GATT service: status (read, notify) and command (write), both compact JSON
+const char* BLE_SERVICE_UUID = "7a1e0001-4b5d-4c8a-9f3e-2d6c8b1a5e90";
+const char* BLE_STATUS_UUID = "7a1e0002-4b5d-4c8a-9f3e-2d6c8b1a5e90";
+const char* BLE_COMMAND_UUID = "7a1e0003-4b5d-4c8a-9f3e-2d6c8b1a5e90";
+const uint16_t BLE_MTU = 185;   // fits the status JSON in one notification
 
 const uint8_t MPU_ADDR = 0x68;
 const uint8_t REG_PWR_MGMT_1 = 0x6B;
@@ -103,6 +112,18 @@ String operatorUids = "";   // comma-separated badge UIDs (shared attribute oper
 bool assignActive = false;
 const char* assignStatus = "idle";   // idle | waiting | done | expired
 unsigned long assignStartedAt = 0;
+
+// BLE: writes arrive on the NimBLE task; the loop handles them so MQTT and the state stay single-threaded
+NimBLEServer* bleServer = nullptr;
+NimBLECharacteristic* bleStatus = nullptr;
+portMUX_TYPE bleMux = portMUX_INITIALIZER_UNLOCKED;
+char bleInbox[200];
+volatile bool bleInboxFull = false;
+String bleLastStatus = "";
+String bleCommandError = "";   // result of the last command, empty when it worked
+int bleCommandCount = 0;       // lets the app match the status to the command it wrote
+int bleClients = 0;
+unsigned long lastBleCheck = 0, lastBleNotify = 0;
 
 String lastCardUid = "";
 unsigned long lastCardAt = 0;
@@ -540,7 +561,7 @@ void queueServiceEvent(int from, const String& badgeUid) {
   publishPendingServiceEvent();
 }
 
-// Used by the RPC and, later, by BLE. Returns false with the reason in error.
+// Used by the RPC and by BLE. Returns false with the reason in error.
 bool startServiceRequest(const char* toName, const char* reason, const char* channel, String& error) {
   int to = serviceStateFromName(toName);
   if (to < 0) { error = "unknown state"; return false; }
@@ -783,6 +804,132 @@ void handleRfid() {
   }
 }
 
+// ---------- Bluetooth (BLE) ----------
+
+class BleCommandCallbacks : public NimBLECharacteristicCallbacks {
+  void onWrite(NimBLECharacteristic* characteristic, NimBLEConnInfo& connInfo) override {
+    NimBLEAttValue value = characteristic->getValue();
+    size_t length = min((size_t)value.length(), sizeof(bleInbox) - 1);
+    portENTER_CRITICAL(&bleMux);
+    memcpy(bleInbox, value.data(), length);
+    bleInbox[length] = '\0';
+    bleInboxFull = true;   // a newer command replaces one the loop hasn't read yet
+    portEXIT_CRITICAL(&bleMux);
+  }
+};
+
+// RackSense-XXXX with the last 4 hex digits of the Wi-Fi MAC (the one published in the mac attribute)
+String bleDeviceName() {
+  uint64_t mac = ESP.getEfuseMac();
+  char name[20];
+  snprintf(name, sizeof(name), "RackSense-%02X%02X", (uint8_t)(mac >> 32), (uint8_t)(mac >> 40));
+  return String(name);
+}
+
+void setupBle() {
+  String name = bleDeviceName();
+  NimBLEDevice::init(name.c_str());
+  NimBLEDevice::setMTU(BLE_MTU);
+
+  bleServer = NimBLEDevice::createServer();   // advertising restarts by itself after a disconnect
+  NimBLEService* service = bleServer->createService(BLE_SERVICE_UUID);
+  bleStatus = service->createCharacteristic(BLE_STATUS_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY);
+  NimBLECharacteristic* command = service->createCharacteristic(BLE_COMMAND_UUID, NIMBLE_PROPERTY::WRITE);
+  command->setCallbacks(new BleCommandCallbacks());
+  service->start();
+
+  // The name and a 128-bit UUID don't fit together in 31 bytes: the UUID goes in the scan response
+  NimBLEAdvertisementData advData;
+  advData.setFlags(BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP);
+  advData.setName(name.c_str());
+  NimBLEAdvertisementData scanData;
+  scanData.addServiceUUID(NimBLEUUID(BLE_SERVICE_UUID));
+  NimBLEAdvertising* advertising = NimBLEDevice::getAdvertising();
+  advertising->setAdvertisementData(advData);
+  advertising->setScanResponseData(scanData);
+  advertising->start();
+
+  Serial.printf("BLE advertising as %s\n", name.c_str());
+}
+
+// { s, t, svc, req: { to, st, ch, exp }, c, err, wifi }
+String bleStatusJson() {
+  JsonDocument doc;
+  doc["s"] = statusText;
+  doc["t"] = serialized(String(tilt, 1));
+  doc["svc"] = SERVICE_NAMES[serviceState];
+  if (strcmp(requestStatus, "none") != 0) {
+    JsonObject request = doc["req"].to<JsonObject>();
+    request["to"] = SERVICE_NAMES[requestTo];
+    request["st"] = requestStatus;
+    request["ch"] = requestChannel;
+    if (requestActive) {
+      unsigned long elapsed = millis() - requestStartedAt;
+      request["exp"] = elapsed >= SERVICE_REQUEST_MS ? 0 : (SERVICE_REQUEST_MS - elapsed + 999) / 1000;
+    }
+  }
+  doc["c"] = bleCommandCount;
+  if (bleCommandError.length()) doc["err"] = bleCommandError;
+  doc["wifi"] = WiFi.status() == WL_CONNECTED;
+
+  String json;
+  serializeJson(doc, json);
+  return json;
+}
+
+// { "cmd": "request", "to": "maintenance", "reason": "..." } or { "cmd": "cancel" }
+void handleBleCommand(const char* json) {
+  Serial.printf("BLE command: %s\n", json);
+  bleCommandCount++;
+  String error;
+
+  JsonDocument doc;
+  if (deserializeJson(doc, json)) {
+    error = "invalid command";
+  } else {
+    const char* cmd = doc["cmd"] | "";
+    if (strcmp(cmd, "request") == 0) {
+      startServiceRequest(doc["to"] | "", doc["reason"] | "", "ble", error);
+    } else if (strcmp(cmd, "cancel") == 0) {
+      if (!cancelServiceRequest()) error = "no pending request";
+    } else {
+      error = "unknown command";
+    }
+  }
+
+  bleCommandError = error;
+  if (error.length()) Serial.printf("BLE command rejected: %s\n", error.c_str());
+}
+
+void updateBle(unsigned long now) {
+  char command[sizeof(bleInbox)];
+  bool hasCommand = false;
+  portENTER_CRITICAL(&bleMux);
+  if (bleInboxFull) {
+    memcpy(command, bleInbox, sizeof(bleInbox));
+    bleInboxFull = false;
+    hasCommand = true;
+  }
+  portEXIT_CRITICAL(&bleMux);
+  if (hasCommand) handleBleCommand(command);
+
+  int clients = bleServer->getConnectedCount();
+  if (clients != bleClients) {
+    Serial.printf("BLE %s (%d connected)\n", clients > bleClients ? "client connected" : "client disconnected", clients);
+    bleClients = clients;
+  }
+
+  if (!hasCommand && now - lastBleCheck < BLE_STATUS_MS) return;
+  lastBleCheck = now;
+
+  String status = bleStatusJson();
+  if (status == bleLastStatus && now - lastBleNotify < BLE_HEARTBEAT_MS) return;
+  bleStatus->setValue((const uint8_t*)status.c_str(), status.length());
+  if (clients > 0) bleStatus->notify();
+  bleLastStatus = status;
+  lastBleNotify = now;
+}
+
 void setup() {
   Serial.begin(115200);
   delay(500);
@@ -837,8 +984,10 @@ void setup() {
   mqtt.setSocketTimeout(3);
   mqtt.setCallback(onMqttMessage);
 
+  setupBle();   // before Wi-Fi, which can block up to 15 s
   connectWifi();
   connectMqtt();
+  Serial.printf("Free heap with WiFi, MQTT and BLE: %u bytes\n", ESP.getFreeHeap());
 }
 
 void loop() {
@@ -846,6 +995,7 @@ void loop() {
 
   maintainWifi(now);
   checkTimeouts(now);
+  updateBle(now);
 
   if (!mqtt.connected()) {
     if (now - lastReconnect >= RECONNECT_MS) {
