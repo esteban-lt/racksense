@@ -17,6 +17,7 @@ import { ImpactsChart } from './components/impacts-chart';
 import { NodeControlCard } from './components/node-control-card';
 import { Rack3DCard } from './components/rack-3d-card';
 import { RackDetailSkeleton } from './components/skeletons/rack-detail-skeleton';
+import { ServiceStateCard } from './components/service-state-card';
 import { ThresholdsCard } from './components/thresholds-card';
 import { TiltChart } from './components/tilt-chart';
 import { VibrationChart } from './components/vibration-chart';
@@ -55,6 +56,7 @@ const Index = () => {
         <Rack3DCard summary={summary} alarmDeg={thresholds?.tiltAlarmDeg} />
         <div className="flex flex-col gap-4">
           <CurrentStateCard summary={summary} />
+          {rack.nodeId && <ServiceStateCard nodeId={rack.nodeId} status={status} />}
           {rack.nodeId && <NodeControlCard nodeId={rack.nodeId} status={status} />}
         </div>
       </div>
