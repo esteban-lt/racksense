@@ -14,7 +14,7 @@
 // Credentials live in secrets.h (copy secrets.example.h)
 #include "secrets.h"
 
-const char* FIRMWARE_VERSION = "1.1.0";
+const char* FIRMWARE_VERSION = "1.2.0";
 
 const int PIN_SDA = 21;
 const int PIN_SCL = 22;
@@ -55,6 +55,10 @@ const unsigned long IMPACT_COOLDOWN_MS = 2000;
 const unsigned long RFID_POLL_MS = 300;
 const unsigned long DHT_READ_MS = 2000;       // the DHT11 can't be read faster
 const unsigned long WIFI_RETRY_MS = 10000;    // forced reconnect if auto-reconnect hasn't recovered
+const unsigned long SERVICE_REQUEST_MS = 30000;   // time to confirm a state change with a badge
+const unsigned long ASSIGN_WINDOW_MS = 30000;     // time to read the rack tag after assignRack
+const unsigned long CARD_COOLDOWN_MS = 2000;      // the same card is ignored for this long
+const unsigned int MAX_REASON_LENGTH = 60;
 
 const uint8_t MPU_ADDR = 0x68;
 const uint8_t REG_PWR_MGMT_1 = 0x6B;
@@ -79,6 +83,29 @@ const char* statusText = "ok";
 int level = 0;   // 0 = ok, 1 = warning, 2 = alarm
 int lastLevel = 0;
 String rackUid = "";
+
+// Service state: owned by the node, cached in NVS and published to ThingsBoard
+const int SVC_OPERATIONAL = 0, SVC_INSPECTION = 1, SVC_DAMAGED = 2, SVC_MAINTENANCE = 3, SVC_COUNT = 4;
+const char* SERVICE_NAMES[SVC_COUNT] = {"operational", "inspection", "damaged", "maintenance"};
+int serviceState = SVC_OPERATIONAL;
+
+// Only one pending change at a time; it is applied when a valid operator badge is read
+bool requestActive = false;
+int requestTo = SVC_OPERATIONAL;
+String requestChannel = "", requestReason = "";
+const char* requestStatus = "none";   // none | waiting | applied | expired | cancelled
+long long requestTs = 0;              // epoch ms of the last status change, 0 without NTP
+unsigned long requestStartedAt = 0;
+
+String operatorUids = "";   // comma-separated badge UIDs (shared attribute operator_uids), cached in NVS
+
+// Rack tag assignment window, opened by the assignRack RPC
+bool assignActive = false;
+const char* assignStatus = "idle";   // idle | waiting | done | expired
+unsigned long assignStartedAt = 0;
+
+String lastCardUid = "";
+unsigned long lastCardAt = 0;
 
 // Low-pass filtered acceleration, used only for tilt
 float fAx = 0, fAy = 0, fAz = 1;
@@ -121,6 +148,38 @@ void setLeds(bool g, bool y, bool r) {
   digitalWrite(PIN_LED_GREEN, g);
   digitalWrite(PIN_LED_YELLOW, y);
   digitalWrite(PIN_LED_RED, r);
+}
+
+// Works without network. Priority: tilt alarm (except in maintenance) > pending change or
+// assign window > service state > offline (blinking yellow) > tilt level
+void updateIndicators(unsigned long now) {
+  bool maintenance = serviceState == SVC_MAINTENANCE;
+  if (level == 2 && !maintenance) {
+    setLeds(false, false, true);
+    if (buzzerEnabled && !alarmSilenced) buzzerOn(); else buzzerOff();
+    return;
+  }
+
+  buzzerOff();
+  bool slow = (now / 500) % 2;
+  if (requestActive) {
+    int step = (now / 150) % 3;   // green -> yellow -> red chase: waiting for a badge
+    setLeds(step == 0, step == 1, step == 2);
+  } else if (assignActive) {
+    setLeds((now / 100) % 2, false, false);
+  } else if (serviceState == SVC_INSPECTION) {
+    setLeds(slow, !slow, false);
+  } else if (serviceState == SVC_DAMAGED) {
+    setLeds(false, false, (now / 1000) % 2);
+  } else if (maintenance) {
+    setLeds(false, slow, !slow);
+  } else if (!mqtt.connected()) {
+    setLeds(false, slow, false);
+  } else if (level == 1) {
+    setLeds(false, true, false);
+  } else {
+    setLeds(true, false, false);
+  }
 }
 
 void actuatorsTest() {
@@ -377,10 +436,199 @@ void applyThresholds(JsonVariantConst attrs) {
   Serial.printf("Thresholds: warn=%.1f alarm=%.1f impact=%.1f\n", tiltWarnDeg, tiltAlarmDeg, impactThresholdG);
 }
 
-void requestThresholds() {
+void requestSharedAttributes() {
   bool ok = mqtt.publish("v1/devices/me/attributes/request/1",
-                         "{\"sharedKeys\":\"tilt_warn_deg,tilt_alarm_deg,impact_g\"}");
-  Serial.println(ok ? "TX thresholds request" : "TX FAILED thresholds request");
+                         "{\"sharedKeys\":\"tilt_warn_deg,tilt_alarm_deg,impact_g,operator_uids\"}");
+  Serial.println(ok ? "TX shared attributes request" : "TX FAILED shared attributes request");
+}
+
+int countUids(const String& list) {
+  if (list.length() == 0) return 0;
+  int count = 1;
+  for (unsigned int i = 0; i < list.length(); i++) if (list[i] == ',') count++;
+  return count;
+}
+
+void applyOperatorUids(JsonVariantConst attrs) {
+  if (!attrs["operator_uids"].is<const char*>()) return;
+  String uids = attrs["operator_uids"].as<const char*>();
+  uids.toUpperCase();
+  uids.replace(" ", "");
+  uids.replace(":", "");
+  if (uids != operatorUids) {
+    operatorUids = uids;
+    prefs.putString("ops", operatorUids);
+  }
+  Serial.printf("Operator badges: %d\n", countUids(operatorUids));
+}
+
+bool isOperatorUid(const String& uid) {
+  if (operatorUids.length() == 0) return false;
+  return ("," + operatorUids + ",").indexOf("," + uid + ",") >= 0;
+}
+
+// ---------- Access feedback ----------
+
+void beepShort() { buzzerOn(); delay(80); buzzerOff(); }
+void beepAccepted() { buzzerOn(); delay(250); buzzerOff(); }
+void beepRejected() {
+  for (int i = 0; i < 2; i++) { buzzerOn(); delay(80); buzzerOff(); delay(80); }
+}
+
+void publishAccess(const String& uid, bool granted, const char* action) {
+  Serial.printf("Access %s for %s (%s)\n", granted ? "granted" : "denied", uid.c_str(), action);
+  if (!mqtt.connected()) return;
+  char payload[128];
+  snprintf(payload, sizeof(payload), "{\"access\":{\"uid\":\"%s\",\"granted\":%s,\"action\":\"%s\"}}",
+           uid.c_str(), granted ? "true" : "false", action);
+  bool ok = mqtt.publish("v1/devices/me/telemetry", payload);
+  Serial.printf("%s %s\n", ok ? "TX" : "TX FAILED", payload);
+}
+
+// ---------- Service state ----------
+
+int serviceStateFromName(const char* name) {
+  for (int i = 0; i < SVC_COUNT; i++) if (strcmp(name, SERVICE_NAMES[i]) == 0) return i;
+  return -1;
+}
+
+void publishServiceState() {
+  if (!mqtt.connected()) return;
+  JsonDocument doc;
+  doc["service_state"] = SERVICE_NAMES[serviceState];
+  JsonObject request = doc["service_request"].to<JsonObject>();
+  request["to"] = SERVICE_NAMES[requestTo];
+  request["channel"] = requestChannel;
+  request["status"] = requestStatus;
+  request["ts"] = requestTs;
+  doc["assign_status"] = assignStatus;
+
+  char payload[256];
+  serializeJson(doc, payload, sizeof(payload));
+  bool ok = mqtt.publish("v1/devices/me/attributes", payload);
+  Serial.printf("%s %s\n", ok ? "TX" : "TX FAILED", payload);
+}
+
+// The last applied change is kept in NVS until ThingsBoard receives it, so it survives a network outage
+void publishPendingServiceEvent() {
+  if (!mqtt.connected() || !prefs.isKey("evt")) return;
+  String payload = prefs.getString("evt");
+  bool ok = mqtt.publish("v1/devices/me/telemetry", payload.c_str());
+  Serial.printf("%s %s\n", ok ? "TX" : "TX FAILED", payload.c_str());
+  if (ok) prefs.remove("evt");
+}
+
+void queueServiceEvent(int from, const String& badgeUid) {
+  JsonDocument doc;
+  JsonObject event;
+  long long ts = nowEpochMs();   // without NTP ThingsBoard uses the arrival time
+  if (ts > 0) {
+    doc["ts"] = ts;
+    event = doc["values"]["service_event"].to<JsonObject>();
+  } else {
+    event = doc["service_event"].to<JsonObject>();
+  }
+  event["from"] = SERVICE_NAMES[from];
+  event["to"] = SERVICE_NAMES[serviceState];
+  event["badge_uid"] = badgeUid;
+  event["channel"] = requestChannel;
+  event["reason"] = requestReason;
+
+  String payload;
+  serializeJson(doc, payload);
+  prefs.putString("evt", payload);
+  publishPendingServiceEvent();
+}
+
+// Used by the RPC and, later, by BLE. Returns false with the reason in error.
+bool startServiceRequest(const char* toName, const char* reason, const char* channel, String& error) {
+  int to = serviceStateFromName(toName);
+  if (to < 0) { error = "unknown state"; return false; }
+  if (to == serviceState) { error = "already in that state"; return false; }
+
+  requestActive = true;
+  requestTo = to;
+  requestChannel = channel;
+  requestReason = String(reason).substring(0, MAX_REASON_LENGTH);
+  requestStatus = "waiting";
+  requestTs = nowEpochMs();
+  requestStartedAt = millis();
+  Serial.printf("Service change to '%s' requested via %s: waiting for a badge (%lu s)\n",
+                SERVICE_NAMES[to], channel, SERVICE_REQUEST_MS / 1000);
+  publishServiceState();
+  return true;
+}
+
+void finishServiceRequest(const char* status) {
+  requestActive = false;
+  requestStatus = status;
+  requestTs = nowEpochMs();
+  publishServiceState();
+}
+
+bool cancelServiceRequest() {
+  if (!requestActive) return false;
+  Serial.println("Service change cancelled");
+  finishServiceRequest("cancelled");
+  return true;
+}
+
+void applyServiceRequest(const String& badgeUid) {
+  int from = serviceState;
+  serviceState = requestTo;
+  prefs.putInt("svc", serviceState);
+  Serial.printf("Service state: %s -> %s (badge %s)\n", SERVICE_NAMES[from], SERVICE_NAMES[serviceState], badgeUid.c_str());
+  if (serviceState == SVC_MAINTENANCE) buzzerOff();
+  queueServiceEvent(from, badgeUid);
+  finishServiceRequest("applied");
+  beepAccepted();
+}
+
+// ---------- Rack tag assignment ----------
+
+void openAssignWindow() {
+  assignActive = true;
+  assignStatus = "waiting";
+  assignStartedAt = millis();
+  Serial.printf("Assign window open: read the rack tag (%lu s)\n", ASSIGN_WINDOW_MS / 1000);
+  publishServiceState();
+}
+
+void finishAssign(const char* status) {
+  assignActive = false;
+  assignStatus = status;
+  publishServiceState();
+}
+
+void assignRackTag(const String& uid) {
+  bool changed = uid != rackUid;
+  if (changed) {
+    rackUid = uid;
+    prefs.putString("uid", rackUid);
+    if (mqtt.connected()) publishRackUid();
+  }
+  Serial.printf("Rack assigned: %s%s\n", rackUid.c_str(), changed ? "" : " (unchanged)");
+  finishAssign("done");
+  beepAccepted();
+  if (changed) startCalibration(CALIB_START_DELAY_MS, true);   // new rack: take a new plumb reference
+}
+
+void checkTimeouts(unsigned long now) {
+  if (requestActive && now - requestStartedAt >= SERVICE_REQUEST_MS) {
+    Serial.println("Service change expired: no valid badge");
+    finishServiceRequest("expired");
+  }
+  if (assignActive && now - assignStartedAt >= ASSIGN_WINDOW_MS) {
+    Serial.println("Assign window expired");
+    finishAssign("expired");
+  }
+}
+
+// Dashboard widgets may send the params as a JSON string instead of an object
+JsonVariantConst rpcParams(JsonDocument& doc, JsonDocument& parsed) {
+  JsonVariantConst params = doc["params"];
+  if (params.is<const char*>() && !deserializeJson(parsed, params.as<const char*>())) return parsed.as<JsonVariantConst>();
+  return params;
 }
 
 void onMqttMessage(char* topic, byte* payload, unsigned int length) {
@@ -392,7 +640,10 @@ void onMqttMessage(char* topic, byte* payload, unsigned int length) {
     // The answer to our request wraps the values in "shared"; live updates arrive flat
     JsonVariantConst attrs = attrsDoc.as<JsonVariantConst>();
     if (t != "v1/devices/me/attributes") attrs = attrsDoc["shared"].as<JsonVariantConst>();
-    applyThresholds(attrs);
+    if (attrs["tilt_warn_deg"].is<float>() || attrs["tilt_alarm_deg"].is<float>() || attrs["impact_g"].is<float>()) {
+      applyThresholds(attrs);
+    }
+    applyOperatorUids(attrs);
     return;
   }
 
@@ -418,6 +669,24 @@ void onMqttMessage(char* topic, byte* payload, unsigned int length) {
     // The result is reported later in the calib_* client attributes
     if (startCalibration(1000, false)) reply = "{\"ok\":true,\"calibrating\":true}";
     else reply = "{\"ok\":false,\"error\":\"calibration in progress\"}";
+  } else if (strcmp(method, "requestServiceState") == 0) {
+    // The result is reported later in the service_request client attribute
+    JsonDocument parsed;
+    JsonVariantConst params = rpcParams(doc, parsed);
+    const char* channel = params["channel"] | "thingsboard";
+    if (strcmp(channel, "mobile") != 0 && strcmp(channel, "web") != 0) channel = "thingsboard";
+    String error;
+    if (startServiceRequest(params["to"] | "", params["reason"] | "", channel, error)) {
+      reply = "{\"ok\":true,\"pending\":true,\"expires_in\":" + String(SERVICE_REQUEST_MS / 1000) + "}";
+    } else {
+      reply = "{\"ok\":false,\"error\":\"" + error + "\"}";
+    }
+  } else if (strcmp(method, "cancelServiceRequest") == 0) {
+    if (!cancelServiceRequest()) reply = "{\"ok\":false,\"error\":\"no pending request\"}";
+  } else if (strcmp(method, "assignRack") == 0) {
+    // The result is reported later in the assign_status client attribute and rack_uid
+    openAssignWindow();
+    reply = "{\"ok\":true,\"waiting\":true,\"expires_in\":" + String(ASSIGN_WINDOW_MS / 1000) + "}";
   } else {
     reply = "{\"ok\":false,\"error\":\"unknown method\"}";
   }
@@ -440,10 +709,12 @@ void connectMqtt() {
     mqtt.subscribe("v1/devices/me/rpc/request/+");   // without this, commands never arrive
     mqtt.subscribe("v1/devices/me/attributes");
     mqtt.subscribe("v1/devices/me/attributes/response/+");
-    requestThresholds();
+    requestSharedAttributes();
     publishDeviceInfo();
     publishRackUid();
     publishState();
+    publishServiceState();
+    publishPendingServiceEvent();
   } else {
     Serial.printf("failed, rc=%d\n", mqtt.state());   // rc=5 means wrong token
   }
@@ -485,13 +756,30 @@ void handleRfid() {
   rfid.PICC_HaltA();
   rfid.PCD_StopCrypto1();
 
-  if (uid != rackUid) {
-    rackUid = uid;
-    prefs.putString("uid", rackUid);
-    Serial.printf("Rack assigned: %s\n", rackUid.c_str());
-    if (mqtt.connected()) publishRackUid();
-    buzzerOn(); delay(120); buzzerOff();
-    startCalibration(CALIB_START_DELAY_MS, true);   // new rack: take a new plumb reference
+  unsigned long now = millis();
+  if (uid == lastCardUid && now - lastCardAt < CARD_COOLDOWN_MS) return;
+  lastCardUid = uid;
+  lastCardAt = now;
+
+  // Validated against the cached list, so it works without network
+  bool isOperator = isOperatorUid(uid);
+  Serial.printf("Card %s (%s)\n", uid.c_str(), isOperator ? "operator badge" : "not a badge");
+
+  if (isOperator && requestActive) {
+    publishAccess(uid, true, "service_change");
+    applyServiceRequest(uid);
+  } else if (assignActive) {
+    // A badge never becomes a rack tag
+    if (isOperator) beepRejected();
+    else assignRackTag(uid);
+  } else if (isOperator) {
+    beepShort();
+    publishAccess(uid, true, "none");
+  } else if (uid == rackUid) {
+    beepShort();   // this rack's own tag: nothing to do
+  } else {
+    beepRejected();
+    publishAccess(uid, false, "none");
   }
 }
 
@@ -530,6 +818,12 @@ void setup() {
   Serial.printf("Cached thresholds: warn=%.1f alarm=%.1f impact=%.1f\n", tiltWarnDeg, tiltAlarmDeg, impactThresholdG);
 
   buzzerEnabled = prefs.getBool("buzz", true);
+
+  serviceState = prefs.getInt("svc", SVC_OPERATIONAL);
+  if (serviceState < 0 || serviceState >= SVC_COUNT) serviceState = SVC_OPERATIONAL;
+  operatorUids = prefs.isKey("ops") ? prefs.getString("ops") : "";
+  Serial.printf("Service state: %s, cached operator badges: %d\n", SERVICE_NAMES[serviceState], countUids(operatorUids));
+
   loadCalibration();
   if (calibrated) {
     Serial.println("Calibration loaded from flash");
@@ -539,7 +833,7 @@ void setup() {
   }
 
   mqtt.setServer(TB_HOST, TB_PORT);
-  mqtt.setBufferSize(512);
+  mqtt.setBufferSize(1024);   // room for operator_uids in the shared attributes response
   mqtt.setSocketTimeout(3);
   mqtt.setCallback(onMqttMessage);
 
@@ -551,6 +845,7 @@ void loop() {
   unsigned long now = millis();
 
   maintainWifi(now);
+  checkTimeouts(now);
 
   if (!mqtt.connected()) {
     if (now - lastReconnect >= RECONNECT_MS) {
@@ -646,17 +941,7 @@ void loop() {
 
     if (level == 0) alarmSilenced = false;
 
-    // Traffic-light logic, works without network (offline = blinking yellow)
-    bool blinkOn = (now / 500) % 2;
-    if (level == 2) {
-      setLeds(false, false, true);
-      if (buzzerEnabled && !alarmSilenced) buzzerOn(); else buzzerOff();
-    } else {
-      buzzerOff();
-      if (!mqtt.connected()) setLeds(false, blinkOn, false);
-      else if (level == 1) setLeds(false, true, false);
-      else setLeds(true, false, false);
-    }
+    updateIndicators(now);
   }
 
   if (now - lastPublish >= PUBLISH_MS) {
