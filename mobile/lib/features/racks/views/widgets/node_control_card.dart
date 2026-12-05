@@ -69,10 +69,20 @@ class _NodeControlCardState extends ConsumerState<NodeControlCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final control = ref.watch(nodeControlProvider(widget.nodeId)).value;
+    final reported = ref.watch(nodeControlProvider(widget.nodeId)).value;
+    final ble = ref.watch(bleStatusProvider(widget.nodeId)).value;
+    final control = ble == null ? reported : reported?.withBle(ble);
     final isBusy = ref.watch(nodeControlActionsProvider(widget.nodeId)).isLoading;
-    final isDisabled = widget.isOffline || isBusy || control == null;
     final state = control?.serviceState ?? ServiceState.operational;
+
+    // Buzzer and tag go over Wi-Fi only; a state change can also go over BLE when the node is nearby
+    final isDisabled = widget.isOffline || isBusy || control == null;
+    final canReachOverBle = ble != null || control?.mac != null;
+    final canChangeState = !isBusy && control != null && (!widget.isOffline || canReachOverBle);
+    // Without Wi-Fi or BLE the last request ThingsBoard saw may be stale
+    final isWaiting = (control?.isWaitingForBadge ?? false) && !(widget.isOffline && ble == null);
+    final canCancel = !isBusy && control != null && (!widget.isOffline || ble != null);
+    final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
 
     return Card.outlined(
       child: Padding(
@@ -98,22 +108,33 @@ class _NodeControlCardState extends ConsumerState<NodeControlCard> {
                     style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
                   if (control != null) ..._messages(control, theme),
-                  if (widget.isOffline)
+                  if (ble != null)
+                    Row(
+                      spacing: 6,
+                      children: [
+                        Icon(Icons.bluetooth_connected, size: 16, color: theme.colorScheme.primary),
+                        Text('Conectado al nodo por Bluetooth', style: muted),
+                      ],
+                    )
+                  else if (widget.isOffline)
                     Text(
-                      'El nodo está sin conexión; los cambios no están disponibles.',
-                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      canReachOverBle
+                          ? 'El nodo está sin conexión a ThingsBoard. Cerca del nodo puedes cambiar su estado por Bluetooth.'
+                          : 'El nodo está sin conexión; los cambios no están disponibles.',
+                      style: muted,
                     ),
+                  if (isBusy) const LinearProgressIndicator(),
                   Wrap(
                     spacing: 8,
                     children: [
-                      if (control?.isWaitingForBadge ?? false)
+                      if (isWaiting)
                         OutlinedButton(
-                          onPressed: isDisabled ? null : () => _run(_actions.cancelServiceRequest),
+                          onPressed: canCancel ? () => _run(_actions.cancelServiceRequest) : null,
                           child: const Text('Cancelar cambio'),
                         )
                       else
                         OutlinedButton(
-                          onPressed: isDisabled ? null : () => _changeState(state),
+                          onPressed: canChangeState ? () => _changeState(state) : null,
                           child: const Text('Cambiar estado'),
                         ),
                       OutlinedButton(
