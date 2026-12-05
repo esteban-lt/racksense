@@ -82,11 +82,36 @@ class DeviceApi {
     ]..sort((a, b) => a.ts.compareTo(b.ts));
   }
 
-  Future<Object?> sendCommand(String deviceId, String method) async {
+  // Client attributes of one node: first all of them, then only the ones that changed
+  Stream<Map<String, LatestValue>> watchClientAttributes(String deviceId, List<String> keys) {
+    final latestValues = [
+      for (final key in keys) {'type': 'CLIENT_ATTRIBUTE', 'key': key},
+    ];
+    final messages = _socket.subscribe({
+      'type': 'ENTITY_DATA',
+      'query': {
+        'entityFilter': {
+          'type': 'entityList',
+          'entityType': 'DEVICE',
+          'entityList': [deviceId],
+        },
+        'pageLink': {'page': 0, 'pageSize': 1},
+        'latestValues': latestValues,
+      },
+      'latestCmd': {'keys': latestValues},
+    });
+
+    return messages
+        .map((message) => _toEntities(message['update'] ?? (message['data'] as Map?)?['data']))
+        .where((entities) => entities.isNotEmpty)
+        .map((entities) => entities.first.latest['CLIENT_ATTRIBUTE'] ?? {});
+  }
+
+  Future<Object?> sendCommand(String deviceId, String method, [Object? params = const <String, dynamic>{}]) async {
     const nodeTimeout = Duration(seconds: 8);
     final response = await _client.post<Object?>(
       '/api/rpc/twoway/$deviceId',
-      data: {'method': method, 'params': <String, dynamic>{}, 'timeout': nodeTimeout.inMilliseconds},
+      data: {'method': method, 'params': params, 'timeout': nodeTimeout.inMilliseconds},
       options: Options(receiveTimeout: nodeTimeout + const Duration(seconds: 5)),
     );
     return response.data;

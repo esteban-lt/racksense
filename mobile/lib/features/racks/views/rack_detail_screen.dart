@@ -6,6 +6,7 @@ import 'package:rack_monitoring/core/utils/date_format.dart';
 import 'package:rack_monitoring/data/models/rack_status.dart';
 import 'package:rack_monitoring/data/models/rack_summary.dart';
 import 'package:rack_monitoring/features/racks/view_models/rack_detail_view_model.dart';
+import 'package:rack_monitoring/features/racks/views/widgets/node_control_card.dart';
 import 'package:rack_monitoring/features/racks/views/widgets/recent_alarms_card.dart';
 import 'package:rack_monitoring/features/racks/views/widgets/stat_card.dart';
 import 'package:rack_monitoring/features/racks/views/widgets/status_banner.dart';
@@ -106,6 +107,7 @@ class _RackDetail extends ConsumerWidget {
                   value: lastImpact == null ? 'Sin registros' : '${lastImpact.impactG.toStringAsFixed(2)} g',
                   detail: lastImpact == null ? null : formatDateTime(lastImpact.ts),
                 ),
+                NodeControlCard(nodeId: nodeId, isOffline: status == RackStatus.offline),
                 TiltChartCard(nodeId: nodeId, thresholds: thresholds),
                 if (thresholds != null)
                   Card.outlined(

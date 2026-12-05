@@ -1,0 +1,190 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:rack_monitoring/data/models/node_control.dart';
+import 'package:rack_monitoring/features/racks/view_models/node_control_view_model.dart';
+import 'package:rack_monitoring/features/racks/views/widgets/service_state_sheet.dart';
+import 'package:rack_monitoring/shared/widgets/status_badge.dart';
+
+// Service state, rack tag and buzzer of the node, followed live
+class NodeControlCard extends ConsumerStatefulWidget {
+  const NodeControlCard({super.key, required this.nodeId, required this.isOffline});
+
+  final String nodeId;
+  final bool isOffline;
+
+  @override
+  ConsumerState<NodeControlCard> createState() => _NodeControlCardState();
+}
+
+class _NodeControlCardState extends ConsumerState<NodeControlCard> {
+  // Ticks every second so the countdowns stay current
+  late final Timer _ticker;
+  DateTime _now = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => setState(() => _now = DateTime.now()));
+  }
+
+  @override
+  void dispose() {
+    _ticker.cancel();
+    super.dispose();
+  }
+
+  NodeControlViewModel get _actions => ref.read(nodeControlActionsProvider(widget.nodeId).notifier);
+
+  Future<void> _run(Future<String?> Function() command) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final error = await command();
+    if (error != null) messenger.showSnackBar(SnackBar(content: Text(error)));
+  }
+
+  Future<void> _changeState(ServiceState current) async {
+    final change = await showServiceStateSheet(context, current);
+    if (change != null) await _run(() => _actions.requestServiceState(change.to, change.reason));
+  }
+
+  Future<void> _assignTag() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Asignar tag del rack'),
+        content: Text(
+          'El nodo esperará ${nodeWindow.inSeconds} segundos a que acerques el tag NFC del rack a su lector. '
+          'Si el tag cambia, el nodo se recalibra: deja el rack quieto y a plomo.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Abrir ventana')),
+        ],
+      ),
+    );
+    if (confirmed ?? false) await _run(_actions.assignRack);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final control = ref.watch(nodeControlProvider(widget.nodeId)).value;
+    final isBusy = ref.watch(nodeControlActionsProvider(widget.nodeId)).isLoading;
+    final isDisabled = widget.isOffline || isBusy || control == null;
+    final state = control?.serviceState ?? ServiceState.operational;
+
+    return Card.outlined(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 8,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text('Estado de servicio', style: theme.textTheme.titleMedium)),
+                      if (control != null) StatusBadge(state.tone, label: state.label),
+                    ],
+                  ),
+                  Text(
+                    'Cada cambio se confirma pasando una credencial de operador por el lector del nodo.',
+                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                  if (control != null) ..._messages(control, theme),
+                  if (widget.isOffline)
+                    Text(
+                      'El nodo está sin conexión; los cambios no están disponibles.',
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      if (control?.isWaitingForBadge ?? false)
+                        OutlinedButton(
+                          onPressed: isDisabled ? null : () => _run(_actions.cancelServiceRequest),
+                          child: const Text('Cancelar cambio'),
+                        )
+                      else
+                        OutlinedButton(
+                          onPressed: isDisabled ? null : () => _changeState(state),
+                          child: const Text('Cambiar estado'),
+                        ),
+                      OutlinedButton(
+                        onPressed: isDisabled || control.isAssigning ? null : _assignTag,
+                        child: const Text('Asignar tag'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            SwitchListTile(
+              title: const Text('Buzzer'),
+              subtitle: const Text('Suena con una alarma de inclinación'),
+              value: control?.buzzerEnabled ?? true,
+              onChanged: isDisabled ? null : (enabled) => _run(() => _actions.setBuzzer(enabled: enabled)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _messages(NodeControl control, ThemeData theme) {
+    final error = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error);
+    final muted = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final messages = <Widget>[];
+
+    if (control.serviceRequest case final request?) {
+      final target = request.to.label;
+      final left = secondsLeft(request.updatedAt, _now);
+      switch (request.status) {
+        case ServiceRequestStatus.waiting:
+          messages.add(
+            Text(
+              'Cambio a $target pedido desde ${channelLabel(request.channel)}. '
+              '${left > 0 ? 'Pasa una credencial de operador por el lector del nodo. Quedan $left s.' : 'Esperando la respuesta del nodo...'}',
+            ),
+          );
+        case _ when !isRecent(request.updatedAt, _now):
+          break;
+        case ServiceRequestStatus.applied:
+          messages.add(Text('Cambio a $target confirmado con credencial.', style: muted));
+        case ServiceRequestStatus.expired:
+          messages.add(Text('El cambio a $target expiró: nadie pasó una credencial válida.', style: error));
+        case ServiceRequestStatus.cancelled:
+          messages.add(Text('El cambio a $target se canceló.', style: muted));
+      }
+    }
+
+    if (control.assignUpdatedAt case final assignedAt?) {
+      final left = secondsLeft(assignedAt, _now);
+      switch (control.assignStatus) {
+        case AssignStatus.waiting:
+          messages.add(
+            Text(
+              left > 0
+                  ? 'Acerca el tag del rack al lector del nodo. Quedan $left s.'
+                  : 'Esperando la respuesta del nodo...',
+            ),
+          );
+        case AssignStatus.done when isRecent(assignedAt, _now):
+          messages.add(Text('Tag asignado al nodo.', style: muted));
+        case AssignStatus.expired when isRecent(assignedAt, _now):
+          messages.add(Text('La ventana de asignación expiró sin leer un tag.', style: error));
+        default:
+          break;
+      }
+    }
+
+    return messages;
+  }
+}
