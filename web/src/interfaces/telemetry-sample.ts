@@ -9,7 +9,6 @@ export interface TelemetrySample {
   accelX: number;
   accelY: number;
   accelZ: number;
-  tempC: number;
   rssi: number;
   status: NodeStatus;
 }

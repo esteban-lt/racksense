@@ -2,7 +2,7 @@ import type { NodeStatus, TelemetrySample } from '@/interfaces/telemetry-sample'
 import { deviceApi } from '../api/device-api';
 import type { GetTelemetryResponse } from '../interfaces/get-telemetry-response';
 
-export const TELEMETRY_KEYS = ['status', 'rssi', 'tilt', 'tilt_x', 'tilt_y', 'vib_rms', 'ax', 'ay', 'az', 'temp_c'];
+export const TELEMETRY_KEYS = ['status', 'rssi', 'tilt', 'tilt_x', 'tilt_y', 'vib_rms', 'ax', 'ay', 'az'];
 
 const VALID_STATUSES: NodeStatus[] = ['ok', 'warning', 'alarm'];
 
@@ -21,7 +21,6 @@ export const toTelemetrySample = (telemetry: GetTelemetryResponse): TelemetrySam
     accelX: valueOf('ax'),
     accelY: valueOf('ay'),
     accelZ: valueOf('az'),
-    tempC: valueOf('temp_c'),
     rssi: valueOf('rssi'),
     status: status.value as NodeStatus,
   };
