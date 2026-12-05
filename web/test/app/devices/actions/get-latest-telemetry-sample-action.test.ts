@@ -11,7 +11,6 @@ describe('toTelemetrySample', () => {
       tilt_x: series('-3'),
       tilt_y: series('8'),
       vib_rms: series('0.04'),
-      temp_c: series('27.1'),
       rssi: series('-61'),
     });
 
@@ -24,7 +23,6 @@ describe('toTelemetrySample', () => {
       accelX: 0,
       accelY: 0,
       accelZ: 0,
-      tempC: 27.1,
       rssi: -61,
       status: 'alarm',
     });

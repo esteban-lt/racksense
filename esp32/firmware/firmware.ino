@@ -1,5 +1,5 @@
-// Rack node: ESP32 + MPU6050 + RC522 + LEDs + buzzer -> MQTT -> ThingsBoard
-// Libraries: PubSubClient, MFRC522, ArduinoJson (v7)
+// Rack node: ESP32 + MPU6050 + DHT11 + RC522 + LEDs + buzzer -> MQTT -> ThingsBoard
+// Libraries: PubSubClient, MFRC522, ArduinoJson (v7), DHT sensor library + Adafruit Unified Sensor
 
 #include <Wire.h>
 #include <SPI.h>
@@ -8,6 +8,7 @@
 #include <PubSubClient.h>
 #include <MFRC522.h>
 #include <ArduinoJson.h>
+#include <DHT.h>
 #include <time.h>
 
 // Credentials live in secrets.h (copy secrets.example.h)
@@ -26,6 +27,7 @@ const int PIN_RFID_RST = 4;
 const int PIN_SCK = 18;
 const int PIN_MISO = 19;
 const int PIN_MOSI = 23;
+const int PIN_DHT = 32;   // 3-pin DHT11 module (pull-up already on the board)
 
 // ThingsBoard shared attributes are the source of truth; these are only the fallback
 // until the first value arrives (received values are cached in flash).
@@ -51,6 +53,8 @@ const unsigned long PUBLISH_MS = 5000;    // ThingsBoard free plan: do not go be
 const unsigned long RECONNECT_MS = 5000;
 const unsigned long IMPACT_COOLDOWN_MS = 2000;
 const unsigned long RFID_POLL_MS = 300;
+const unsigned long DHT_READ_MS = 2000;       // the DHT11 can't be read faster
+const unsigned long WIFI_RETRY_MS = 10000;    // forced reconnect if auto-reconnect hasn't recovered
 
 const uint8_t MPU_ADDR = 0x68;
 const uint8_t REG_PWR_MGMT_1 = 0x6B;
@@ -61,9 +65,16 @@ const float ACCEL_LSB_PER_G = 8192.0;     // +-4 g range
 WiFiClient wifiClient;
 PubSubClient mqtt(wifiClient);
 MFRC522 rfid(PIN_RFID_SS, PIN_RFID_RST);
+DHT dht(PIN_DHT, DHT11);
 Preferences prefs;
 
-float ax = 0, ay = 0, az = 1, tiltX = 0, tiltY = 0, tilt = 0, tempC = 0;
+// Ambient readings from the DHT11; NAN until the first valid read (and not published while NAN)
+float ambientTempC = NAN, humidity = NAN;
+
+bool wifiWasConnected = false;
+unsigned long wifiLostAt = 0, lastWifiRetry = 0;
+
+float ax = 0, ay = 0, az = 1, tiltX = 0, tiltY = 0, tilt = 0;
 const char* statusText = "ok";
 int level = 0;   // 0 = ok, 1 = warning, 2 = alarm
 int lastLevel = 0;
@@ -79,7 +90,7 @@ bool alarmSilenced = false;   // re-armed when the rack is back to ok
 double vibSum = 0;
 int vibCount = 0;
 
-unsigned long lastSample = 0, lastPublish = 0, lastReconnect = 0, lastImpact = 0, lastRfid = 0;
+unsigned long lastSample = 0, lastPublish = 0, lastReconnect = 0, lastImpact = 0, lastRfid = 0, lastDht = 0;
 
 // Calibration: the node can be mounted in any orientation. With the rack plumb and the node fixed,
 // the gravity direction at rest is stored as "up" and all angles are measured relative to it:
@@ -276,6 +287,7 @@ void finishCalibration() {
 void connectWifi() {
   Serial.printf("Connecting to WiFi '%s'", WIFI_SSID);
   WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);   // DHCP is the default; a new lease is requested on every reconnect
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   unsigned long start = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - start < 15000) {
@@ -287,6 +299,43 @@ void connectWifi() {
   } else {
     Serial.println("\nWiFi not connected yet (will keep retrying).");
   }
+  wifiWasConnected = WiFi.status() == WL_CONNECTED;
+  wifiLostAt = millis();
+}
+
+// Never blocks: logs connection changes and forces a reconnect if the automatic one takes too long
+void maintainWifi(unsigned long now) {
+  bool connected = WiFi.status() == WL_CONNECTED;
+
+  if (connected != wifiWasConnected) {
+    wifiWasConnected = connected;
+    if (connected) {
+      Serial.printf("WiFi reconnected after %lu s, IP: %s, RSSI: %d dBm\n",
+                    (now - wifiLostAt) / 1000, WiFi.localIP().toString().c_str(), WiFi.RSSI());
+    } else {
+      wifiLostAt = now;
+      lastWifiRetry = now;
+      Serial.println("WiFi lost: local detection keeps running, reconnecting...");
+    }
+  }
+
+  if (!connected && now - lastWifiRetry >= WIFI_RETRY_MS) {
+    lastWifiRetry = now;
+    Serial.printf("WiFi still down after %lu s, retrying\n", (now - wifiLostAt) / 1000);
+    WiFi.reconnect();
+  }
+}
+
+// The read takes a few ms; at most one MPU sample every 2 s is skipped
+void readDht() {
+  float t = dht.readTemperature();
+  float h = dht.readHumidity();
+  if (isnan(t) || isnan(h)) {
+    Serial.println("DHT11 read failed (check wiring on GPIO 32)");
+    return;
+  }
+  ambientTempC = t;
+  humidity = h;
 }
 
 void publishRackUid() {
@@ -401,13 +450,18 @@ void connectMqtt() {
 }
 
 void publishTelemetry() {
-  char payload[256];
+  char ambient[64] = "";
+  if (!isnan(ambientTempC) && !isnan(humidity)) {
+    snprintf(ambient, sizeof(ambient), ",\"temperature\":%.1f,\"humidity\":%.1f", ambientTempC, humidity);
+  }
+
+  char payload[320];
   snprintf(payload, sizeof(payload),
            "{\"tilt_x\":%.2f,\"tilt_y\":%.2f,\"tilt\":%.2f,\"vib_rms\":%.3f,"
-           "\"ax\":%.3f,\"ay\":%.3f,\"az\":%.3f,\"temp_c\":%.1f,"
+           "\"ax\":%.3f,\"ay\":%.3f,\"az\":%.3f%s,"
            "\"status\":\"%s\",\"rssi\":%d}",
            tiltX, tiltY, tilt, vibCount > 0 ? sqrt(vibSum / vibCount) : 0.0,
-           ax, ay, az, tempC, statusText, WiFi.RSSI());
+           ax, ay, az, ambient, statusText, WiFi.RSSI());
   bool ok = mqtt.publish("v1/devices/me/telemetry", payload);
   Serial.printf("%s %s\n", ok ? "TX" : "TX FAILED", payload);
 }
@@ -464,6 +518,8 @@ void setup() {
   SPI.begin(PIN_SCK, PIN_MISO, PIN_MOSI, PIN_RFID_SS);
   rfid.PCD_Init();
 
+  dht.begin();
+
   prefs.begin("rack", false);
   rackUid = prefs.getString("uid", "");
   Serial.printf("Stored rack_uid: %s\n", rackUid.length() ? rackUid.c_str() : "(none)");
@@ -494,6 +550,8 @@ void setup() {
 void loop() {
   unsigned long now = millis();
 
+  maintainWifi(now);
+
   if (!mqtt.connected()) {
     if (now - lastReconnect >= RECONNECT_MS) {
       lastReconnect = now;
@@ -508,6 +566,11 @@ void loop() {
     handleRfid();
   }
 
+  if (now - lastDht >= DHT_READ_MS) {
+    lastDht = now;
+    readDht();
+  }
+
   if (now - lastSample >= SAMPLE_MS) {
     lastSample = now;
 
@@ -517,7 +580,6 @@ void loop() {
     ax = raw[0] / ACCEL_LSB_PER_G;
     ay = raw[1] / ACCEL_LSB_PER_G;
     az = raw[2] / ACCEL_LSB_PER_G;
-    tempC = raw[3] / 340.0 + 36.53;
 
     // Calibration is non-blocking: the loop keeps serving MQTT/RPC while it averages
     if (calibScheduled && !calibRunning && (long)(now - calibStartAt) >= 0) {
