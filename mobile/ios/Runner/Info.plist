@@ -68,5 +68,7 @@
 	</array>
 	<key>NFCReaderUsageDescription</key>
 	<string>La app lee el tag NFC de un rack para abrir su detalle.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>La app se conecta por Bluetooth al nodo de un rack para pedir cambios de estado sin Wi-Fi.</string>
 </dict>
 </plist>

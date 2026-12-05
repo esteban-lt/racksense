@@ -44,6 +44,7 @@ dependencies:
   nfc_manager: ^4.4.0
   app_settings: ^9.0.1
   quick_actions: ^1.1.1
+  flutter_blue_plus: ^2.3.16
 dev_dependencies:
   flutter_test:
     sdk: flutter
