@@ -59,6 +59,7 @@ class NodeControlViewModel extends AsyncNotifier<void> {
 
 String sentMessage(CommandChannel channel) => switch (channel) {
   CommandChannel.ble => 'Solicitud enviada por Bluetooth.',
+  CommandChannel.bleUnconfirmed => 'Solicitud enviada por Bluetooth, pero el nodo no confirmó que la recibió.',
   CommandChannel.wifi => 'Solicitud enviada por Wi-Fi.',
 };
 

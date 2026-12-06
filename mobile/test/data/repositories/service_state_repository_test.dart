@@ -75,6 +75,16 @@ void main() {
     expect(repository.isLinked('node-1'), isFalse);
   });
 
+  test('does not repeat the request over Wi-Fi when the BLE write went through without an answer', () async {
+    when(() => ble.connect(any())).thenAnswer((_) async => link);
+    when(() => link.send(any())).thenThrow(const BleCommandUnconfirmed());
+
+    final channel = await repository.requestServiceState('node-1', mac, ServiceState.maintenance, '');
+
+    expect(channel, CommandChannel.bleUnconfirmed);
+    verifyNever(() => wifi.requestServiceState(any(), any(), any()));
+  });
+
   test('fails without trying Wi-Fi when the node rejects the command', () async {
     when(() => ble.connect(any())).thenAnswer((_) async => link);
     when(() => link.send(any())).thenAnswer((_) async => {'c': 1, 'err': 'already in that state'});
