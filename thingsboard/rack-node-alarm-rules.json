@@ -1,0 +1,290 @@
+[
+  {
+    "id": {
+      "entityType": "CALCULATED_FIELD",
+      "id": "059dce50-c5d5-11f1-8cda-091689c2cb7f"
+    },
+    "createdTime": 1791765413813,
+    "tenantId": {
+      "entityType": "TENANT",
+      "id": "f7b5f000-c599-11f1-a6e5-11e8fa25cdfc"
+    },
+    "entityId": {
+      "entityType": "DEVICE_PROFILE",
+      "id": "363fde20-c5af-11f1-a6e5-11e8fa25cdfc"
+    },
+    "name": "Impacto detectado",
+    "debugSettings": {
+      "failuresEnabled": true,
+      "allEnabled": false,
+      "allEnabledUntil": 1791766313813
+    },
+    "configurationVersion": 0,
+    "configuration": {
+      "type": "ALARM",
+      "output": null,
+      "arguments": {
+        "impact_g": {
+          "refEntityKey": {
+            "key": "impact_g",
+            "type": "TS_LATEST"
+          },
+          "defaultValue": ""
+        },
+        "service_state": {
+          "refEntityKey": {
+            "key": "service_state",
+            "type": "ATTRIBUTE",
+            "scope": "CLIENT_SCOPE"
+          },
+          "defaultValue": "operational"
+        }
+      },
+      "createRules": {
+        "MAJOR": {
+          "condition": {
+            "type": "SIMPLE",
+            "expression": {
+              "type": "SIMPLE",
+              "filters": [
+                {
+                  "argument": "impact_g",
+                  "valueType": "NUMERIC",
+                  "operation": "AND",
+                  "predicates": [
+                    {
+                      "type": "NUMERIC",
+                      "operation": "GREATER",
+                      "value": {
+                        "staticValue": 0,
+                        "dynamicValueArgument": null
+                      }
+                    }
+                  ]
+                },
+                {
+                  "argument": "service_state",
+                  "valueType": "STRING",
+                  "operation": "AND",
+                  "predicates": [
+                    {
+                      "type": "STRING",
+                      "operation": "NOT_EQUAL",
+                      "value": {
+                        "staticValue": "maintenance",
+                        "dynamicValueArgument": null
+                      },
+                      "ignoreCase": false
+                    }
+                  ]
+                }
+              ],
+              "operation": "AND"
+            },
+            "schedule": null
+          },
+          "alarmDetails": null,
+          "dashboardId": null
+        }
+      },
+      "clearRule": null,
+      "propagate": false,
+      "propagateToOwner": false,
+      "propagateToOwnerHierarchy": false,
+      "propagateToTenant": false,
+      "propagateRelationTypes": null
+    },
+    "version": 2,
+    "additionalInfo": null
+  },
+  {
+    "id": {
+      "entityType": "CALCULATED_FIELD",
+      "id": "52a66050-c5d4-11f1-b143-c924012d9fae"
+    },
+    "createdTime": 1791765113557,
+    "tenantId": {
+      "entityType": "TENANT",
+      "id": "f7b5f000-c599-11f1-a6e5-11e8fa25cdfc"
+    },
+    "entityId": {
+      "entityType": "DEVICE_PROFILE",
+      "id": "363fde20-c5af-11f1-a6e5-11e8fa25cdfc"
+    },
+    "name": "Inclinación",
+    "debugSettings": {
+      "failuresEnabled": true,
+      "allEnabled": false,
+      "allEnabledUntil": 1791766013557
+    },
+    "configurationVersion": 0,
+    "configuration": {
+      "type": "ALARM",
+      "output": null,
+      "arguments": {
+        "status": {
+          "refEntityKey": {
+            "key": "status",
+            "type": "TS_LATEST"
+          },
+          "defaultValue": ""
+        },
+        "service_state": {
+          "refEntityKey": {
+            "key": "service_state",
+            "type": "ATTRIBUTE",
+            "scope": "CLIENT_SCOPE"
+          },
+          "defaultValue": "operational"
+        }
+      },
+      "createRules": {
+        "CRITICAL": {
+          "condition": {
+            "type": "SIMPLE",
+            "expression": {
+              "type": "SIMPLE",
+              "filters": [
+                {
+                  "argument": "status",
+                  "valueType": "STRING",
+                  "operation": "AND",
+                  "predicates": [
+                    {
+                      "type": "STRING",
+                      "operation": "EQUAL",
+                      "value": {
+                        "staticValue": "alarm",
+                        "dynamicValueArgument": null
+                      },
+                      "ignoreCase": false
+                    }
+                  ]
+                },
+                {
+                  "argument": "service_state",
+                  "valueType": "STRING",
+                  "operation": "AND",
+                  "predicates": [
+                    {
+                      "type": "STRING",
+                      "operation": "NOT_EQUAL",
+                      "value": {
+                        "staticValue": "maintenance",
+                        "dynamicValueArgument": null
+                      },
+                      "ignoreCase": false
+                    }
+                  ]
+                }
+              ],
+              "operation": "AND"
+            },
+            "schedule": null
+          },
+          "alarmDetails": null,
+          "dashboardId": null
+        },
+        "WARNING": {
+          "condition": {
+            "type": "SIMPLE",
+            "expression": {
+              "type": "SIMPLE",
+              "filters": [
+                {
+                  "argument": "status",
+                  "valueType": "STRING",
+                  "operation": "AND",
+                  "predicates": [
+                    {
+                      "type": "STRING",
+                      "operation": "EQUAL",
+                      "value": {
+                        "staticValue": "warning",
+                        "dynamicValueArgument": null
+                      },
+                      "ignoreCase": false
+                    }
+                  ]
+                },
+                {
+                  "argument": "service_state",
+                  "valueType": "STRING",
+                  "operation": "AND",
+                  "predicates": [
+                    {
+                      "type": "STRING",
+                      "operation": "NOT_EQUAL",
+                      "value": {
+                        "staticValue": "maintenance",
+                        "dynamicValueArgument": null
+                      },
+                      "ignoreCase": false
+                    }
+                  ]
+                }
+              ],
+              "operation": "AND"
+            },
+            "schedule": null
+          },
+          "alarmDetails": null,
+          "dashboardId": null
+        }
+      },
+      "clearRule": {
+        "condition": {
+          "type": "SIMPLE",
+          "expression": {
+            "type": "SIMPLE",
+            "filters": [
+              {
+                "argument": "status",
+                "valueType": "STRING",
+                "operation": "AND",
+                "predicates": [
+                  {
+                    "type": "STRING",
+                    "operation": "EQUAL",
+                    "value": {
+                      "staticValue": "ok",
+                      "dynamicValueArgument": null
+                    },
+                    "ignoreCase": false
+                  }
+                ]
+              },
+              {
+                "argument": "service_state",
+                "valueType": "STRING",
+                "operation": "AND",
+                "predicates": [
+                  {
+                    "type": "STRING",
+                    "operation": "EQUAL",
+                    "value": {
+                      "staticValue": "maintenance",
+                      "dynamicValueArgument": null
+                    },
+                    "ignoreCase": false
+                  }
+                ]
+              }
+            ],
+            "operation": "OR"
+          },
+          "schedule": null
+        },
+        "alarmDetails": null,
+        "dashboardId": null
+      },
+      "propagate": false,
+      "propagateToOwner": false,
+      "propagateToOwnerHierarchy": false,
+      "propagateToTenant": false,
+      "propagateRelationTypes": null
+    },
+    "version": 2,
+    "additionalInfo": null
+  }
+]

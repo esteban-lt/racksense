@@ -1,0 +1,40 @@
+{
+  "id": {
+    "entityType": "DEVICE_PROFILE",
+    "id": "363fde20-c5af-11f1-a6e5-11e8fa25cdfc"
+  },
+  "createdTime": 1791749174530,
+  "tenantId": {
+    "entityType": "TENANT",
+    "id": "f7b5f000-c599-11f1-a6e5-11e8fa25cdfc"
+  },
+  "name": "Rack-Node",
+  "description": "",
+  "image": null,
+  "type": "DEFAULT",
+  "transportType": "DEFAULT",
+  "provisionType": "DISABLED",
+  "defaultRuleChainId": null,
+  "defaultDashboardId": null,
+  "defaultQueueName": null,
+  "provisionDeviceKey": null,
+  "firmwareId": null,
+  "softwareId": null,
+  "defaultEdgeRuleChainId": null,
+  "externalId": null,
+  "version": 1,
+  "default": false,
+  "profileData": {
+    "configuration": {
+      "type": "DEFAULT"
+    },
+    "transportConfiguration": {
+      "type": "DEFAULT"
+    },
+    "provisionConfiguration": {
+      "type": "DISABLED",
+      "provisionDeviceSecret": null
+    },
+    "alarms": null
+  }
+}
