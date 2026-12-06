@@ -9,7 +9,8 @@ import { formatDate } from '@/lib/utils';
 import { useRacks } from '../hooks/use-racks';
 import { useRfidLinks } from '../hooks/use-rfid-links';
 import { useSaveRack } from '../hooks/use-save-rack';
-import { createRackSchema, normalizeRfidUid, type RackFormValues } from '../schemas/rack-schema';
+import { normalizeRfidUid } from '@/lib/rfid-uid';
+import { createRackSchema, type RackFormValues } from '../schemas/rack-schema';
 
 interface Props {
   rack?: Rack;
