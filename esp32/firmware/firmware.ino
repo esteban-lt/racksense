@@ -15,7 +15,7 @@
 // Credentials live in secrets.h (copy secrets.example.h)
 #include "secrets.h"
 
-const char* FIRMWARE_VERSION = "1.3.0";
+const char* FIRMWARE_VERSION = "1.3.1";
 
 const int PIN_SDA = 21;
 const int PIN_SCL = 22;
@@ -62,6 +62,7 @@ const unsigned long CARD_COOLDOWN_MS = 2000;      // the same card is ignored fo
 const unsigned int MAX_REASON_LENGTH = 60;
 const unsigned long BLE_STATUS_MS = 1000;      // the BLE status is rebuilt this often and notified if it changed
 const unsigned long BLE_HEARTBEAT_MS = 5000;   // and notified at least this often
+const unsigned long MPU_ERROR_LOG_MS = 5000;   // a failing MPU is logged at most this often
 
 // Own GATT service: status (read, notify) and command (write), both compact JSON
 const char* BLE_SERVICE_UUID = "7a1e0001-4b5d-4c8a-9f3e-2d6c8b1a5e90";
@@ -139,6 +140,7 @@ double vibSum = 0;
 int vibCount = 0;
 
 unsigned long lastSample = 0, lastPublish = 0, lastReconnect = 0, lastImpact = 0, lastRfid = 0, lastDht = 0;
+unsigned long lastMpuError = 0;
 
 // Calibration: the node can be mounted in any orientation. With the rack plumb and the node fixed,
 // the gravity direction at rest is stored as "up" and all angles are measured relative to it:
@@ -930,6 +932,8 @@ void updateBle(unsigned long now) {
   lastBleNotify = now;
 }
 
+void processSample(unsigned long now, const int16_t* raw);
+
 void setup() {
   Serial.begin(115200);
   delay(500);
@@ -1020,78 +1024,16 @@ void loop() {
     lastSample = now;
 
     int16_t raw[7];
-    if (!mpuReadRaw(raw)) return;
-
-    ax = raw[0] / ACCEL_LSB_PER_G;
-    ay = raw[1] / ACCEL_LSB_PER_G;
-    az = raw[2] / ACCEL_LSB_PER_G;
-
-    // Calibration is non-blocking: the loop keeps serving MQTT/RPC while it averages
-    if (calibScheduled && !calibRunning && (long)(now - calibStartAt) >= 0) {
-      calibScheduled = false;
-      calibRunning = true;
-      calibWindowStart = now;
-      calibN = 0;
-      for (int i = 0; i < 3; i++) { calibSum[i] = 0; calibSumSq[i] = 0; }
-      calibStatus = "running";
-      Serial.println("Calibrating...");
-      publishState();
-    }
-    if (calibRunning) {
-      calibAddSample(ax, ay, az);
-      if (now - calibWindowStart >= CALIB_DURATION_MS) finishCalibration();
-    }
-
-    // Tilt uses low-pass filtered acceleration so short knocks barely move it
-    fAx += TILT_FILTER_ALPHA * (ax - fAx);
-    fAy += TILT_FILTER_ALPHA * (ay - fAy);
-    fAz += TILT_FILTER_ALPHA * (az - fAz);
-
-    float g[3] = {fAx, fAy, fAz};
-    if (normalize3(g) && sqrt(fAx * fAx + fAy * fAy + fAz * fAz) > 0.2) {   // skip free fall
-      float gu = dot3(g, refU), gf = dot3(g, refF), gs = dot3(g, refS);
-      tilt = atan2(sqrt(gf * gf + gs * gs), gu) * 180.0 / PI;
-      tiltX = atan2(gf, gu) * 180.0 / PI;
-      tiltY = atan2(gs, gu) * 180.0 / PI;
-    }
-
-    // Vibration and impacts use the raw (unfiltered) acceleration
-    float mag = sqrt(ax * ax + ay * ay + az * az);
-    vibSum += (mag - 1.0) * (mag - 1.0);
-    vibCount++;
-
-    if (mag >= impactThresholdG && now - lastImpact >= IMPACT_COOLDOWN_MS) {
-      lastImpact = now;
-      if (mqtt.connected()) publishImpact(mag);
-    }
-
-    // Level changes use hysteresis; raising it requires TILT_HOLD_MS of sustained tilt
-    int target = level;
-    if (target == 2 && tilt < tiltAlarmDeg - HYST_DEG) target = 1;
-    if (target == 1 && tilt < tiltWarnDeg - HYST_DEG) target = 0;
-    if (target < 2 && tilt >= tiltAlarmDeg) target = 2;
-    if (target < 1 && tilt >= tiltWarnDeg) target = 1;
-
-    if (target < level) {
-      level = target;
-      riseSince = 0;
-    } else if (target > level) {
-      if (riseSince == 0) riseSince = now;
-      if (now - riseSince >= TILT_HOLD_MS) { level = target; riseSince = 0; }
+    if (mpuReadRaw(raw)) {
+      processSample(now, raw);
     } else {
-      riseSince = 0;
+      // Keep publishing (RSSI, DHT11) and serving MQTT/BLE; the last tilt values stay as they were
+      if (now - lastMpuError >= MPU_ERROR_LOG_MS) {
+        lastMpuError = now;
+        Serial.println("MPU read FAILED (check wiring): keeping the last values");
+      }
+      updateIndicators(now);
     }
-    statusText = (level == 2) ? "alarm" : (level == 1) ? "warning" : "ok";
-
-    // Publish right away on status changes so the dashboard and alarms react without waiting
-    if (level != lastLevel) {
-      lastLevel = level;
-      if (mqtt.connected()) publishTelemetry();
-    }
-
-    if (level == 0) alarmSilenced = false;
-
-    updateIndicators(now);
   }
 
   if (now - lastPublish >= PUBLISH_MS) {
@@ -1100,4 +1042,77 @@ void loop() {
     vibSum = 0;
     vibCount = 0;
   }
+}
+
+void processSample(unsigned long now, const int16_t* raw) {
+  ax = raw[0] / ACCEL_LSB_PER_G;
+  ay = raw[1] / ACCEL_LSB_PER_G;
+  az = raw[2] / ACCEL_LSB_PER_G;
+
+  // Calibration is non-blocking: the loop keeps serving MQTT/RPC while it averages
+  if (calibScheduled && !calibRunning && (long)(now - calibStartAt) >= 0) {
+    calibScheduled = false;
+    calibRunning = true;
+    calibWindowStart = now;
+    calibN = 0;
+    for (int i = 0; i < 3; i++) { calibSum[i] = 0; calibSumSq[i] = 0; }
+    calibStatus = "running";
+    Serial.println("Calibrating...");
+    publishState();
+  }
+  if (calibRunning) {
+    calibAddSample(ax, ay, az);
+    if (now - calibWindowStart >= CALIB_DURATION_MS) finishCalibration();
+  }
+
+  // Tilt uses low-pass filtered acceleration so short knocks barely move it
+  fAx += TILT_FILTER_ALPHA * (ax - fAx);
+  fAy += TILT_FILTER_ALPHA * (ay - fAy);
+  fAz += TILT_FILTER_ALPHA * (az - fAz);
+
+  float g[3] = {fAx, fAy, fAz};
+  if (normalize3(g) && sqrt(fAx * fAx + fAy * fAy + fAz * fAz) > 0.2) {   // skip free fall
+    float gu = dot3(g, refU), gf = dot3(g, refF), gs = dot3(g, refS);
+    tilt = atan2(sqrt(gf * gf + gs * gs), gu) * 180.0 / PI;
+    tiltX = atan2(gf, gu) * 180.0 / PI;
+    tiltY = atan2(gs, gu) * 180.0 / PI;
+  }
+
+  // Vibration and impacts use the raw (unfiltered) acceleration
+  float mag = sqrt(ax * ax + ay * ay + az * az);
+  vibSum += (mag - 1.0) * (mag - 1.0);
+  vibCount++;
+
+  if (mag >= impactThresholdG && now - lastImpact >= IMPACT_COOLDOWN_MS) {
+    lastImpact = now;
+    if (mqtt.connected()) publishImpact(mag);
+  }
+
+  // Level changes use hysteresis; raising it requires TILT_HOLD_MS of sustained tilt
+  int target = level;
+  if (target == 2 && tilt < tiltAlarmDeg - HYST_DEG) target = 1;
+  if (target == 1 && tilt < tiltWarnDeg - HYST_DEG) target = 0;
+  if (target < 2 && tilt >= tiltAlarmDeg) target = 2;
+  if (target < 1 && tilt >= tiltWarnDeg) target = 1;
+
+  if (target < level) {
+    level = target;
+    riseSince = 0;
+  } else if (target > level) {
+    if (riseSince == 0) riseSince = now;
+    if (now - riseSince >= TILT_HOLD_MS) { level = target; riseSince = 0; }
+  } else {
+    riseSince = 0;
+  }
+  statusText = (level == 2) ? "alarm" : (level == 1) ? "warning" : "ok";
+
+  // Publish right away on status changes so the dashboard and alarms react without waiting
+  if (level != lastLevel) {
+    lastLevel = level;
+    if (mqtt.connected()) publishTelemetry();
+  }
+
+  if (level == 0) alarmSilenced = false;
+
+  updateIndicators(now);
 }
