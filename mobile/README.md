@@ -25,6 +25,7 @@ Racks, thresholds and calibration are managed from the web app.
 - **API and real time:** a Dio client with an interceptor that adds the JWT and refreshes it on a 401, and a WebSocket to ThingsBoard for live telemetry, attributes and alarm counts. With "keep session" the tokens are saved in secure storage; otherwise they only live in memory.
 - **Service state over BLE first:** to request a change, the app looks for the node nearby by its BLE name (`RackSense-XXXX`, taken from the node's MAC) for a few seconds. If it finds it, it writes the command and waits for the node's status to confirm it. If Bluetooth is off, not allowed, or the node isn't nearby, it sends the same request as an RPC over Wi-Fi. The sheet shows which channel was used. Either way, the change is applied only when an operator passes a badge over the node.
 - **Buzzer and tag assignment** go over Wi-Fi (RPC) only.
+- **Offline nodes:** a node counts as offline when ThingsBoard reports it inactive or when its last status is more than 20 seconds old; the lists check it again every 5 seconds while the WebSocket is connected. If a BLE command was written but the node's answer didn't arrive, the app says so and doesn't resend it over Wi-Fi, so the request isn't repeated.
 - **NFC:** the tag UID is read in uppercase hex without separators, the same format the node reports, and matched with the racks' `rfid_uid`.
 
 ## Platforms

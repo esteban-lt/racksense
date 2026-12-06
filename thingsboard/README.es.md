@@ -19,7 +19,7 @@ Los exports contienen los IDs del tenant original, pero no credenciales ni token
 
 | Entidad | Tipo | Datos |
 |---|---|---|
-| Nodo | Device con el perfil `Rack-Node`, uno por ESP32 | Telemetría y client attributes que envía el nodo; shared attributes `tilt_warn_deg`, `tilt_alarm_deg`, `impact_g` y `operator_uids` |
+| Nodo | Device con el perfil `Rack-Node`, uno por ESP32 | Telemetría y client attributes que envía el nodo; shared attributes `tilt_warn_deg`, `tilt_alarm_deg`, `impact_g` y `operator_uids`; server attributes `operators` (nombres de los operadores, los guarda la app web) e `inactivityTimeout` |
 | Rack | Asset de tipo `Rack` | Server attributes `rack_name`, `location`, `rfid_uid` y `model_config` (el modelo 3D, lo guarda la app web) |
 
 Un rack y su nodo no se vinculan con una relación de ThingsBoard. Las apps cruzan el `rack_uid` del nodo con el `rfid_uid` del rack. La lista completa de claves que envía el nodo está en el [README del firmware](../esp32/README.es.md#datos-mqtt).
@@ -28,13 +28,13 @@ Un rack y su nodo no se vinculan con una relación de ThingsBoard. Las apps cruz
 
 1. **Device profile:** importar `rack-node-device-profile.json` en *Profiles → Device profiles*.
 2. **Reglas de alarma:** agregar las dos reglas de `rack-node-alarm-rules.json` al perfil `Rack-Node`.
-3. **Devices:** crear un device por nodo con el perfil `Rack-Node` y copiar su access token en el `secrets.h` del nodo.
-4. **Shared attributes:** en cada device, definir `operator_uids` con los UIDs de las credenciales de los operadores, separados por comas. Los umbrales se pueden definir aquí o desde la app web; mientras tanto el nodo usa sus valores por defecto (3°, 5° y 3 g).
+3. **Devices:** crear un device por nodo con el perfil `Rack-Node` y copiar su access token en el `secrets.h` del nodo. En cada device, agregar el server attribute `inactivityTimeout` = `30000` (ms): así ThingsBoard lo marca inactivo a los 30 s sin datos, en lugar de los 10 minutos por defecto.
+4. **Operadores y umbrales:** agregar los operadores desde la app web (*Operadores*), que escribe `operators` y `operator_uids` en todos los devices. `operator_uids` también se puede definir a mano (UIDs de las credenciales separados por comas); la app web muestra esas credenciales sin nombre. Los umbrales se pueden definir aquí o desde la app web; mientras tanto el nodo usa sus valores por defecto (3°, 5° y 3 g).
 5. **Racks:** crear los racks desde la app web, o como assets de tipo `Rack` con los atributos de arriba.
 6. **Rule chain:** importar `root-rule-chain.json` en *Rule chains* y marcarla como raíz.
 7. **Dashboard:** importar `monitoreo-de-racks-dashboard.json` en *Dashboards*. El alias `selected_rack` apunta por defecto a un device del tenant original; hay que cambiarlo por uno propio.
 
-Para registrar una credencial nueva, se pasa por un nodo: el evento `access` denegado muestra su UID en ThingsBoard y se puede copiar a `operator_uids`.
+Para registrar una credencial nueva, se pasa por un nodo: la lectura denegada aparece en la actividad RFID del rack en la app web, con un botón "Registrar como operador".
 
 ## Alarmas
 

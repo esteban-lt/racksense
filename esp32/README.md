@@ -49,6 +49,8 @@ The MPU6050 is read every 20 ms in the ±4 g range.
 - **Impacts:** when the raw acceleration goes over `impact_g`, the node sends an impact event right away (at most one every 2 s).
 - **Temperature and humidity:** DHT11, read every 2 s.
 
+If the MPU6050 can't be read, the node logs it on the serial monitor (at most every 5 s) and keeps working: it still publishes the last values, the DHT11 and the signal, and serves RFID, RPC and BLE.
+
 Telemetry is sent every 5 seconds, and also right away when the status changes.
 
 ### Calibration
@@ -57,7 +59,7 @@ Calibration averages the acceleration for 2 seconds and saves the "up" direction
 
 ### Thresholds and badges
 
-The thresholds and the operator badge list (`operator_uids`) are ThingsBoard shared attributes. The node requests them on connect, receives every change live and caches them in flash. Thresholds out of range are ignored.
+The thresholds and the operator badge list (`operator_uids`, managed from the web app) are ThingsBoard shared attributes. The node requests them on connect, receives every change live and caches them in flash. Thresholds out of range are ignored.
 
 ### RFID cards
 
