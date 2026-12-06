@@ -17,6 +17,7 @@ import { ImpactsChart } from './components/impacts-chart';
 import { NodeControlCard } from './components/node-control-card';
 import { Rack3DCard } from './components/rack-3d-card';
 import { RackDetailSkeleton } from './components/skeletons/rack-detail-skeleton';
+import { RfidActivityCard } from './components/rfid-activity-card';
 import { ServiceStateCard } from './components/service-state-card';
 import { ThresholdsCard } from './components/thresholds-card';
 import { TiltChart } from './components/tilt-chart';
@@ -54,12 +55,18 @@ const Index = () => {
 
       <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
         <Rack3DCard summary={summary} alarmDeg={thresholds?.tiltAlarmDeg} />
-        <div className="flex flex-col gap-4">
-          <CurrentStateCard summary={summary} />
-          {rack.nodeId && <ServiceStateCard nodeId={rack.nodeId} status={status} />}
-          {rack.nodeId && <NodeControlCard nodeId={rack.nodeId} status={status} />}
-        </div>
+        <CurrentStateCard summary={summary} />
       </div>
+
+      {rack.nodeId && (
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="flex flex-col gap-4">
+            <ServiceStateCard nodeId={rack.nodeId} status={status} />
+            <NodeControlCard nodeId={rack.nodeId} status={status} />
+          </div>
+          {thresholds && <ThresholdsCard nodeId={rack.nodeId} thresholds={thresholds} />}
+        </div>
+      )}
 
       <ToggleGroup variant="outline" value={[range]} onValueChange={([value]) => value && setRange(value as HistoryRange)}>
         {ranges.map((item) => (
@@ -74,12 +81,9 @@ const Index = () => {
         <ImpactsChart data={history?.impacts ?? []} range={range} thresholds={thresholds} isLoading={isHistoryLoading} />
       </div>
 
-      {rack.nodeId && thresholds && (
-        <div className="grid gap-4 xl:grid-cols-3">
-          <AlarmsCard nodeId={rack.nodeId} />
-          <ThresholdsCard nodeId={rack.nodeId} thresholds={thresholds} />
-        </div>
-      )}
+      {rack.nodeId && <AlarmsCard nodeId={rack.nodeId} />}
+
+      {rack.nodeId && <RfidActivityCard nodeId={rack.nodeId} rackName={rack.name} />}
     </>
   );
 }
