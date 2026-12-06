@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rack_monitoring/data/models/rack_status.dart';
+import 'package:rack_monitoring/data/models/rack_summary.dart';
 import 'package:rack_monitoring/data/repositories/rack_repository.dart';
 import 'package:rack_monitoring/data/services/device_api.dart';
 import 'package:rack_monitoring/data/services/entity_data.dart';
@@ -46,7 +47,7 @@ EntityData node(
 void main() {
   group('buildRackSummaries', () {
     test('links a rack to the node that read its tag, ignoring letter case', () {
-      final [summary] = buildRackSummaries([rack('rack-1', tag: 'aa11')], [node('node-1')]);
+      final [summary] = buildRackSummaries([rack('rack-1', tag: 'aa11')], [node('node-1')], now: readAt);
 
       expect(summary.rack.nodeId, 'node-1');
       expect(summary.rack.nodeName, 'Nodo node-1');
@@ -57,27 +58,36 @@ void main() {
     test('gives the rack to the node that read the tag last', () {
       final nodes = [node('old'), node('new', tagReadAt: readAt.add(const Duration(minutes: 5)))];
 
-      expect(buildRackSummaries([rack('rack-1')], nodes).single.rack.nodeId, 'new');
+      expect(buildRackSummaries([rack('rack-1')], nodes, now: readAt).single.rack.nodeId, 'new');
     });
 
     test('marks a rack without node as offline', () {
-      final [summary] = buildRackSummaries([rack('rack-1')], [node('node-1', tag: 'BB22')]);
+      final [summary] = buildRackSummaries([rack('rack-1')], [node('node-1', tag: 'BB22')], now: readAt);
 
       expect(summary.rack.nodeId, isNull);
       expect(summary.status, RackStatus.offline);
     });
 
     test('hides the reading of an inactive node but keeps when it was last seen', () {
-      final [summary] = buildRackSummaries([rack('rack-1')], [node('node-1', active: 'false')]);
+      final [summary] = buildRackSummaries([rack('rack-1')], [node('node-1', active: 'false')], now: readAt);
 
       expect(summary.status, RackStatus.offline);
       expect(summary.latest, isNull);
       expect(summary.lastSeen, readAt);
     });
 
+    test('marks the rack offline when the node stopped reporting, even if ThingsBoard still sees it active', () {
+      RackSummary rackAt(DateTime now) => buildRackSummaries([rack('rack-1')], [node('node-1')], now: now).single;
+
+      expect(rackAt(readAt.add(staleAfter)).status, RackStatus.ok);
+      final stale = rackAt(readAt.add(staleAfter + const Duration(seconds: 1)));
+      expect(stale.status, RackStatus.offline);
+      expect(stale.lastSeen, readAt);
+    });
+
     test('treats empty values as missing', () {
       final silentNode = node('node-1', telemetry: {'status': '', 'impact_g': ''});
-      final [summary] = buildRackSummaries([rack('rack-1')], [silentNode]);
+      final [summary] = buildRackSummaries([rack('rack-1')], [silentNode], now: readAt);
 
       expect(summary.status, RackStatus.offline);
       expect(summary.lastSeen, isNull);
@@ -92,7 +102,7 @@ void main() {
         valuesAt(readAt, {'mac': '24:6F:28:AA:BB:CC', 'ip': '192.168.1.20', 'firmware_version': '1.2.0'}),
       );
 
-      final [summary] = buildNodeSummaries([rack('rack-1')], [details]);
+      final [summary] = buildNodeSummaries([rack('rack-1')], [details], now: readAt);
 
       expect(summary.name, 'Nodo node-1');
       expect(summary.isOnline, isTrue);
@@ -106,7 +116,7 @@ void main() {
       final nodes = [node('old'), node('new', tagReadAt: readAt.add(const Duration(minutes: 5)))];
 
       final summaries = {
-        for (final summary in buildNodeSummaries([rack('rack-1')], nodes)) summary.id: summary,
+        for (final summary in buildNodeSummaries([rack('rack-1')], nodes, now: readAt)) summary.id: summary,
       };
 
       expect(summaries['new']?.rackId, 'rack-1');
@@ -120,7 +130,7 @@ void main() {
         valuesAt(readAt, {'lastActivityTime': '${lastActivity.millisecondsSinceEpoch}'}),
       );
 
-      final [summary] = buildNodeSummaries([], [silentNode]);
+      final [summary] = buildNodeSummaries([], [silentNode], now: readAt);
 
       expect(summary.isOnline, isFalse);
       expect(summary.signalDbm, isNull);
@@ -144,7 +154,7 @@ void main() {
     });
 
     test('applies live changes on top of the loaded values', () async {
-      final summaries = StreamIterator(RackRepository(rackApi, deviceApi).watchRackSummaries());
+      final summaries = StreamIterator(RackRepository(rackApi, deviceApi, clock: () => readAt).watchRackSummaries());
 
       await summaries.moveNext();
       expect(summaries.current.single.status, RackStatus.ok);
@@ -168,6 +178,27 @@ void main() {
       await summaries.cancel();
     });
 
+    test('marks the rack offline on a stale check once the node stops reporting', () async {
+      var now = readAt;
+      final checks = StreamController<void>();
+      final repository = RackRepository(rackApi, deviceApi, staleChecks: () => checks.stream, clock: () => now);
+      final summaries = StreamIterator(repository.watchRackSummaries());
+
+      await summaries.moveNext();
+      expect(summaries.current.single.status, RackStatus.ok);
+
+      // Nothing new until the node goes stale; then one rebuild
+      checks.add(null);
+      now = readAt.add(staleAfter + const Duration(seconds: 1));
+      checks.add(null);
+
+      await summaries.moveNext();
+      expect(summaries.current.single.status, RackStatus.offline);
+
+      await summaries.cancel();
+      await checks.close();
+    });
+
     test('loads everything again when a node reads another tag', () async {
       // The reload finds the node on another rack and no more changes
       final loadedNodes = [node('node-1'), node('node-1', tag: 'BB22')];
@@ -175,7 +206,7 @@ void main() {
       when(deviceApi.getNodes).thenAnswer((_) async => [loadedNodes.removeAt(0)]);
       when(deviceApi.watchNodes).thenAnswer((_) => liveChanges.removeAt(0));
 
-      final summaries = StreamIterator(RackRepository(rackApi, deviceApi).watchRackSummaries());
+      final summaries = StreamIterator(RackRepository(rackApi, deviceApi, clock: () => readAt).watchRackSummaries());
       await summaries.moveNext();
       expect(summaries.current.single.rack.nodeId, 'node-1');
 

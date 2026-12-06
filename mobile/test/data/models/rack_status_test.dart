@@ -14,4 +14,13 @@ void main() {
     expect(RackStatus.resolve(null, isActive: true), RackStatus.offline);
     expect(RackStatus.resolve('broken', isActive: true), RackStatus.offline);
   });
+
+  test('is offline when the last status is older than the stale limit', () {
+    final reportedAt = DateTime(2026, 12, 6, 10);
+    RackStatus at(Duration elapsed) =>
+        RackStatus.resolve('ok', isActive: true, reportedAt: reportedAt, now: reportedAt.add(elapsed));
+
+    expect(at(staleAfter), RackStatus.ok);
+    expect(at(staleAfter + const Duration(seconds: 1)), RackStatus.offline);
+  });
 }
