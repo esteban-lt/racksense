@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useNow } from '@/hooks/use-now';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -43,15 +44,7 @@ const channelLabels: Record<string, string> = {
   thingsboard: 'ThingsBoard',
 };
 
-// Ticks every second so the countdowns and recent results stay current
-const useNow = () => {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
-}
+const NODE_REPLY_GRACE_MS = 10_000;
 
 const RequestMessage = ({ control, now }: { control: NodeControl; now: number }) => {
   const request = control.serviceRequest;
@@ -60,12 +53,21 @@ const RequestMessage = ({ control, now }: { control: NodeControl; now: number })
   const target = serviceStateLabels[request.to];
   if (request.status === 'waiting') {
     const left = secondsLeft(request.updatedAt, SERVICE_REQUEST_SECONDS, now);
+    if (left > 0) {
+      return (
+        <p className="text-sm">
+          Cambio a <strong>{target}</strong> pedido desde {channelLabels[request.channel] ?? request.channel}. Pasa una
+          credencial de operador por el lector del nodo. Quedan {left} s.
+        </p>
+      );
+    }
+    // The node reports the result right when the window ends; without it, it probably lost its connection
+    const overdue = now - (request.updatedAt + SERVICE_REQUEST_SECONDS * 1000);
+    if (overdue < NODE_REPLY_GRACE_MS) return <p className="text-sm">Esperando la respuesta del nodo...</p>;
+    if (!isRecent(request.updatedAt + SERVICE_REQUEST_SECONDS * 1000, now)) return null;
     return (
-      <p className="text-sm">
-        Cambio a <strong>{target}</strong> pedido desde {channelLabels[request.channel] ?? request.channel}.{' '}
-        {left > 0
-          ? `Pasa una credencial de operador por el lector del nodo. Quedan ${left} s.`
-          : 'Esperando la respuesta del nodo...'}
+      <p className="text-sm text-muted-foreground">
+        El nodo no informó el resultado del cambio a {target}; puede que se haya desconectado.
       </p>
     );
   }
@@ -107,7 +109,9 @@ export const ServiceStateCard = ({ nodeId, status }: Props) => {
 
   const offline = status === 'offline';
   const current = control?.serviceState ?? 'operational';
-  const waiting = control?.serviceRequest?.status === 'waiting';
+  const request = control?.serviceRequest;
+  // Once the window is over there is nothing left to cancel on the node
+  const waiting = request?.status === 'waiting' && secondsLeft(request.updatedAt, SERVICE_REQUEST_SECONDS, now) > 0;
   const assigning = control?.assignStatus === 'waiting';
   const targetItems = SERVICE_STATES.filter((state) => state !== current).map((state) => ({
     value: state,
