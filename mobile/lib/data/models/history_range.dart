@@ -11,4 +11,4 @@ enum HistoryRange {
   final Duration interval;
 }
 
-typedef TiltPoint = ({DateTime ts, double tilt});
+typedef TiltPoint = ({DateTime timestamp, double tilt});

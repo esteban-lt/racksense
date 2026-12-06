@@ -1,10 +1,8 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query';
 import { loginAction } from '../actions/login-action';
 
 export const useLogin = () => {
-  const mutation = useMutation({
+  return useMutation({
     mutationFn: loginAction,
   });
-
-  return mutation;
 }

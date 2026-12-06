@@ -15,11 +15,11 @@ describe('toTelemetrySample', () => {
     });
 
     expect(sample).toEqual({
-      ts: 2000,
+      timestamp: 2000,
       tilt: 12.5,
       tiltX: -3,
       tiltY: 8,
-      vibRms: 0.04,
+      vibrationRms: 0.04,
       accelX: 0,
       accelY: 0,
       accelZ: 0,

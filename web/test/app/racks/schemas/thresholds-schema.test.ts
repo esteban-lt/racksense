@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { thresholdsSchema } from '@/app/racks/schemas/thresholds-schema';
 
-const valid = { tiltWarnDeg: 5, tiltAlarmDeg: 10, impactG: 2 };
+const valid = { tiltWarningDeg: 5, tiltAlarmDeg: 10, impactG: 2 };
 
 const errorPaths = (input: object) =>
   thresholdsSchema.safeParse(input).error?.issues.map(({ path }) => path.join('.')) ?? [];
@@ -12,7 +12,7 @@ describe('thresholdsSchema', () => {
   });
 
   it('rejects values outside the limits', () => {
-    expect(errorPaths({ ...valid, tiltWarnDeg: 0 })).toContain('tiltWarnDeg');
+    expect(errorPaths({ ...valid, tiltWarningDeg: 0 })).toContain('tiltWarningDeg');
     expect(errorPaths({ ...valid, tiltAlarmDeg: 91 })).toContain('tiltAlarmDeg');
     expect(errorPaths({ ...valid, impactG: 1 })).toEqual(['impactG']);
     expect(errorPaths({ ...valid, impactG: 4.5 })).toEqual(['impactG']);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:rack_monitoring/core/theme/app_theme.dart';
 import 'package:rack_monitoring/core/utils/date_format.dart';
 import 'package:rack_monitoring/data/models/alarm.dart';
 import 'package:rack_monitoring/shared/widgets/status_badge.dart';
@@ -17,7 +18,7 @@ class AlarmTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final muted = theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant);
+    final muted = theme.mutedBodySmall;
 
     return Dismissible(
       key: ValueKey(alarm.id),

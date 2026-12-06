@@ -1,7 +1,7 @@
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn, range } from '@/lib/utils';
-import { LineSkeleton } from './line-skeleton';
+import { LineSkeleton } from '@/components/skeletons/line-skeleton';
 
 // One entry per filter button: Todos, En línea, Sin conexión, Sin asignar
 const filterWidths = ['w-20.5', 'w-23.5', 'w-32.5', 'w-29.5'];
@@ -43,7 +43,7 @@ const TableSkeleton = () => {
             <TableRow key={row}>
               {cellBars.map((bar) => (
                 <TableCell key={bar}>
-                  <LineSkeleton className="h-5" bar={bar} />
+                  <LineSkeleton className="h-5" barClassName={bar} />
                 </TableCell>
               ))}
             </TableRow>

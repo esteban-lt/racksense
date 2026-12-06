@@ -6,6 +6,7 @@ import 'package:rack_monitoring/data/models/node_summary.dart';
 import 'package:rack_monitoring/features/auth/views/widgets/user_menu_button.dart';
 import 'package:rack_monitoring/features/devices/view_models/devices_view_model.dart';
 import 'package:rack_monitoring/features/devices/views/widgets/node_card.dart';
+import 'package:rack_monitoring/shared/widgets/list_filters.dart';
 import 'package:rack_monitoring/shared/widgets/message_state.dart';
 
 class DevicesScreen extends ConsumerStatefulWidget {
@@ -31,14 +32,9 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
       appBar: AppBar(title: const Text('Dispositivos'), actions: const [UserMenuButton()]),
       body: switch (ref.watch(nodeSummariesProvider)) {
         AsyncData(:final value) => _buildList(value),
-        AsyncError() => MessageState(
-          icon: Icons.cloud_off,
+        AsyncError() => MessageState.loadFailed(
           title: 'No se pudieron cargar los dispositivos',
-          description: 'Revisa tu conexión e inténtalo de nuevo.',
-          action: FilledButton.tonal(
-            onPressed: () => ref.invalidate(nodeSummariesProvider),
-            child: const Text('Reintentar'),
-          ),
+          onRetry: () => ref.invalidate(nodeSummariesProvider),
         ),
         AsyncLoading() => const Center(child: CircularProgressIndicator()),
       },
@@ -51,38 +47,16 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
 
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: SearchBar(
-            controller: _searchController,
-            hintText: 'Buscar por nombre, MAC o IP',
-            leading: const Icon(Icons.search),
-            elevation: const WidgetStatePropertyAll(0),
-            onChanged: (_) => setState(() {}),
-            trailing: [
-              if (_searchController.text.isNotEmpty)
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  tooltip: 'Borrar búsqueda',
-                  onPressed: () => setState(_searchController.clear),
-                ),
-            ],
-          ),
+        ListSearchBar(
+          controller: _searchController,
+          hintText: 'Buscar por nombre, MAC o IP',
+          onChanged: () => setState(() {}),
         ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            spacing: 8,
-            children: [
-              for (final filter in [null, ...NodeFilter.values])
-                FilterChip(
-                  label: Text(filter?.label ?? 'Todos'),
-                  selected: _filter == filter,
-                  onSelected: (_) => setState(() => _filter = filter),
-                ),
-            ],
-          ),
+        FilterChipRow(
+          options: const [null, ...NodeFilter.values],
+          selected: _filter,
+          labelOf: (filter) => filter.label,
+          onSelected: (filter) => setState(() => _filter = filter),
         ),
         Container(
           width: double.infinity,
@@ -94,19 +68,13 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
             onRefresh: () => ref.refresh(nodeSummariesProvider.future),
             child: visible.isEmpty
                 // Scrollable so pull to refresh also works on the empty state
-                ? LayoutBuilder(
-                    builder: (context, constraints) => SingleChildScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      child: SizedBox(
-                        height: constraints.maxHeight,
-                        child: MessageState(
-                          icon: Icons.memory,
-                          title: 'No hay dispositivos para mostrar',
-                          description: _filter == NodeFilter.unassigned
-                              ? 'Todos los nodos tienen un rack asignado.'
-                              : 'Prueba con otra búsqueda o con otro filtro.',
-                        ),
-                      ),
+                ? RefreshableMessageState(
+                    MessageState(
+                      icon: Icons.memory,
+                      title: 'No hay dispositivos para mostrar',
+                      description: _filter == NodeFilter.unassigned
+                          ? 'Todos los nodos tienen un rack asignado.'
+                          : 'Prueba con otra búsqueda o con otro filtro.',
                     ),
                   )
                 : ListView.separated(

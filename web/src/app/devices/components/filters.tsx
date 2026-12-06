@@ -18,7 +18,7 @@ export const Filters = ({ summaries, search, onSearchChange, activeFilter, onFil
     <div className="flex flex-wrap items-center justify-between gap-2">
       <Input
         placeholder="Buscar nodo, MAC o IP"
-        className="w-full sm:w-64"
+        className="sm:w-64"
         value={search}
         onChange={(event) => onSearchChange(event.target.value)}
       />

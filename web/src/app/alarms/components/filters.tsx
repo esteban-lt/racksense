@@ -34,6 +34,25 @@ const statusItems = [
 
 const formatDay = (date: Date) => date.toLocaleDateString('es');
 
+interface FilterSelectProps {
+  items: { value: string; label: string }[];
+  value: string;
+  onValueChange: (value: string) => void;
+}
+
+const FilterSelect = ({ items, value, onValueChange }: FilterSelectProps) => (
+  <Select items={items} value={value} onValueChange={(nextValue) => onValueChange(nextValue!)}>
+    <SelectTrigger>
+      <SelectValue />
+    </SelectTrigger>
+    <SelectContent>
+      {items.map((item) => (
+        <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
+      ))}
+    </SelectContent>
+  </Select>
+);
+
 export const Filters = ({ racks, filters, onFiltersChange }: Props) => {
   const { severity, status, nodeId, dateRange } = filters;
 
@@ -47,41 +66,22 @@ export const Filters = ({ racks, filters, onFiltersChange }: Props) => {
   ];
 
   const dateRangeLabel = dateRange?.from
-    ? [dateRange.from, dateRange.to].filter((date) => date).map((date) => formatDay(date!)).join(' - ')
+    ? [dateRange.from, dateRange.to].filter((date) => date !== undefined).map(formatDay).join(' - ')
     : 'Rango de fechas';
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Select items={severityItems} value={severity} onValueChange={(value) => update({ severity: value as AlarmFilters['severity'] })}>
-        <SelectTrigger>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {severityItems.map((item) => (
-            <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Select items={rackItems} value={nodeId} onValueChange={(value) => update({ nodeId: value! })}>
-        <SelectTrigger>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {rackItems.map((item) => (
-            <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Select items={statusItems} value={status} onValueChange={(value) => update({ status: value as AlarmFilters['status'] })}>
-        <SelectTrigger>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {statusItems.map((item) => (
-            <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <FilterSelect
+        items={severityItems}
+        value={severity}
+        onValueChange={(value) => update({ severity: value as AlarmFilters['severity'] })}
+      />
+      <FilterSelect items={rackItems} value={nodeId} onValueChange={(value) => update({ nodeId: value })} />
+      <FilterSelect
+        items={statusItems}
+        value={status}
+        onValueChange={(value) => update({ status: value as AlarmFilters['status'] })}
+      />
       <Popover>
         <PopoverTrigger render={<Button variant="outline" />}>
           <CalendarIcon data-icon="inline-start" />

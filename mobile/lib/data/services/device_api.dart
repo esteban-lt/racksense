@@ -45,7 +45,7 @@ class DeviceApi {
       'latestCmd': {'keys': _nodeLatestKeys},
     });
 
-    return messages.map((message) => _toEntities(message['update'] ?? (message['data'] as Map?)?['data']));
+    return messages.map(_entitiesOf);
   }
 
   Future<Map<String, dynamic>> getAttributes(String deviceId, List<String> keys) async {
@@ -78,8 +78,8 @@ class DeviceApi {
 
     return [
       for (final point in response.data![key] as List? ?? [])
-        (ts: DateTime.fromMillisecondsSinceEpoch(point['ts'] as int), value: '${point['value']}'),
-    ]..sort((a, b) => a.ts.compareTo(b.ts));
+        (timestamp: DateTime.fromMillisecondsSinceEpoch(point['ts'] as int), value: '${point['value']}'),
+    ]..sort((first, second) => first.timestamp.compareTo(second.timestamp));
   }
 
   // Client attributes of one node: first all of them, then only the ones that changed
@@ -102,7 +102,7 @@ class DeviceApi {
     });
 
     return messages
-        .map((message) => _toEntities(message['update'] ?? (message['data'] as Map?)?['data']))
+        .map(_entitiesOf)
         .where((entities) => entities.isNotEmpty)
         .map((entities) => entities.first.latest['CLIENT_ATTRIBUTE'] ?? {});
   }
@@ -117,6 +117,10 @@ class DeviceApi {
     return response.data;
   }
 }
+
+// The first message brings every entity in data.data; the next ones only the changes in update
+List<EntityData> _entitiesOf(SocketMessage message) =>
+    _toEntities(message['update'] ?? (message['data'] as Map?)?['data']);
 
 List<EntityData> _toEntities(Object? entities) => [
   for (final entity in entities as List? ?? []) EntityData.fromJson(entity as Map<String, dynamic>),

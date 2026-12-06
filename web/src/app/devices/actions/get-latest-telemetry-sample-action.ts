@@ -1,10 +1,15 @@
 import type { NodeStatus, TelemetrySample } from '@/interfaces/telemetry-sample';
+import type { LatestValue } from '@/services/api/interfaces/get-entities-query-response';
 import { deviceApi } from '../api/device-api';
 import type { GetTelemetryResponse } from '../interfaces/get-telemetry-response';
 
 export const TELEMETRY_KEYS = ['status', 'rssi', 'tilt', 'tilt_x', 'tilt_y', 'vib_rms', 'ax', 'ay', 'az', 'temperature', 'humidity'];
 
 const VALID_STATUSES: NodeStatus[] = ['ok', 'warning', 'alarm'];
+
+// Live socket values carry one point per key, the REST response a list of points
+export const toTelemetryResponse = (timeSeries: Record<string, LatestValue> = {}): GetTelemetryResponse =>
+  Object.fromEntries(Object.entries(timeSeries).map(([key, point]) => [key, [point]]));
 
 export const toTelemetrySample = (telemetry: GetTelemetryResponse): TelemetrySample | undefined => {
   const status = telemetry.status?.[0];
@@ -17,11 +22,11 @@ export const toTelemetrySample = (telemetry: GetTelemetryResponse): TelemetrySam
   };
 
   return {
-    ts: status.ts,
+    timestamp: status.ts,
     tilt: valueOf('tilt'),
     tiltX: valueOf('tilt_x'),
     tiltY: valueOf('tilt_y'),
-    vibRms: valueOf('vib_rms'),
+    vibrationRms: valueOf('vib_rms'),
     accelX: valueOf('ax'),
     accelY: valueOf('ay'),
     accelZ: valueOf('az'),

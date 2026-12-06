@@ -13,7 +13,6 @@ String formatTime(DateTime date) => _timeFormat.format(date);
 
 String formatDay(DateTime date) => _dayFormat.format(date);
 
-// "hace 5 s", "hace 3 min", "hace 2 h", "hace 4 d"
 String formatRelativeTime(DateTime date, DateTime now) {
   final elapsed = now.isAfter(date) ? now.difference(date) : Duration.zero;
 

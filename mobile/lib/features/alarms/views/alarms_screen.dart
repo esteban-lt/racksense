@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rack_monitoring/core/router/app_router.dart';
 import 'package:rack_monitoring/data/models/alarm.dart';
+import 'package:rack_monitoring/data/models/rack.dart';
 import 'package:rack_monitoring/features/alarms/view_models/alarms_view_model.dart';
 import 'package:rack_monitoring/features/alarms/views/widgets/alarm_tile.dart';
 import 'package:rack_monitoring/features/auth/views/widgets/user_menu_button.dart';
@@ -31,11 +32,9 @@ class _AlarmsScreenState extends ConsumerState<AlarmsScreen> {
       appBar: AppBar(title: const Text('Alertas'), actions: const [UserMenuButton()]),
       body: switch (ref.watch(alarmsProvider)) {
         AsyncData(:final value) => _buildList(value),
-        AsyncError() => MessageState(
-          icon: Icons.cloud_off,
+        AsyncError() => MessageState.loadFailed(
           title: 'No se pudieron cargar las alertas',
-          description: 'Revisa tu conexión e inténtalo de nuevo.',
-          action: FilledButton.tonal(onPressed: () => ref.invalidate(alarmsProvider), child: const Text('Reintentar')),
+          onRetry: () => ref.invalidate(alarmsProvider),
         ),
         AsyncLoading() => const Center(child: CircularProgressIndicator()),
       },
@@ -74,19 +73,13 @@ class _AlarmsScreenState extends ConsumerState<AlarmsScreen> {
             onRefresh: () => ref.refresh(alarmsProvider.future),
             child: days.isEmpty
                 // Scrollable so pull to refresh also works on the empty state
-                ? LayoutBuilder(
-                    builder: (context, constraints) => SingleChildScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      child: SizedBox(
-                        height: constraints.maxHeight,
-                        child: MessageState(
-                          icon: Icons.notifications_none,
-                          title: _onlyUnacknowledged ? 'Todo está reconocido' : 'No hay alertas',
-                          description: _onlyUnacknowledged
-                              ? 'No quedan alertas por reconocer.'
-                              : 'Las alarmas de los racks aparecerán aquí.',
-                        ),
-                      ),
+                ? RefreshableMessageState(
+                    MessageState(
+                      icon: Icons.notifications_none,
+                      title: _onlyUnacknowledged ? 'Todo está reconocido' : 'No hay alertas',
+                      description: _onlyUnacknowledged
+                          ? 'No quedan alertas por reconocer.'
+                          : 'Las alarmas de los racks aparecerán aquí.',
                     ),
                   )
                 : ListView(
@@ -97,16 +90,7 @@ class _AlarmsScreenState extends ConsumerState<AlarmsScreen> {
                           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
                           child: Text(day.label, style: theme.textTheme.titleSmall),
                         ),
-                        for (final alarm in day.alarms)
-                          AlarmTile(
-                            alarm: alarm,
-                            rackName: rackByNodeId[alarm.nodeId]?.name ?? 'Nodo sin rack',
-                            onAcknowledge: () => _acknowledge(alarm),
-                            onTap: switch (rackByNodeId[alarm.nodeId]) {
-                              final rack? => () => context.go(AppRoutes.rackDetail(rack.id)),
-                              null => null,
-                            },
-                          ),
+                        for (final alarm in day.alarms) _buildTile(alarm, rackByNodeId[alarm.nodeId]),
                       ],
                     ],
                   ),
@@ -115,4 +99,11 @@ class _AlarmsScreenState extends ConsumerState<AlarmsScreen> {
       ],
     );
   }
+
+  Widget _buildTile(Alarm alarm, Rack? rack) => AlarmTile(
+    alarm: alarm,
+    rackName: rack?.name ?? 'Nodo sin rack',
+    onAcknowledge: () => _acknowledge(alarm),
+    onTap: rack == null ? null : () => context.go(AppRoutes.rackDetail(rack.id)),
+  );
 }

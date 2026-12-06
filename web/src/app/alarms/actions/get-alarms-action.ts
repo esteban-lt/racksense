@@ -22,9 +22,9 @@ export const toAlarm = (alarm: AlarmData, links: RfidLinks): Alarm => ({
   type: alarm.type,
   severity: alarm.severity.toLowerCase() as AlarmSeverity,
   status: alarm.status.toLowerCase().replace('_', '-') as AlarmStatus,
-  createdTs: alarm.createdTime,
-  ackTs: alarm.ackTs || undefined,
-  clearTs: alarm.clearTs || undefined,
+  createdAt: alarm.createdTime,
+  acknowledgedAt: alarm.ackTs || undefined,
+  clearedAt: alarm.clearTs || undefined,
 });
 
 export const getAlarmsAction = async (filters: AlarmFilters, pageSize: number = 10, page: number = 0) => {

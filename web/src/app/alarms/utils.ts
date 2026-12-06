@@ -17,4 +17,4 @@ export const severityVariants = {
 } as const;
 
 export const isActive = (alarm: Alarm) => alarm.status.startsWith('active');
-export const isUnack = (alarm: Alarm) => alarm.status.endsWith('-unack');
+export const isUnacknowledged = (alarm: Alarm) => alarm.status.endsWith('-unack');

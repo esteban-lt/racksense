@@ -38,7 +38,7 @@ export const columns = columnHelper.columns([
   columnHelper.display({
     id: 'vibration',
     header: 'Vibración',
-    cell: ({ row }) => (row.original.latest ? `${row.original.latest.vibRms.toFixed(2)} g` : '—'),
+    cell: ({ row }) => (row.original.latest ? `${row.original.latest.vibrationRms.toFixed(2)} g` : '—'),
   }),
   columnHelper.display({
     id: 'ambient',
@@ -51,6 +51,6 @@ export const columns = columnHelper.columns([
   columnHelper.display({
     id: 'updated',
     header: 'Actualizado',
-    cell: ({ row }) => (row.original.latest ? <RelativeTime ts={row.original.latest.ts} /> : '—'),
+    cell: ({ row }) => (row.original.latest ? <RelativeTime timestamp={row.original.latest.timestamp} /> : '—'),
   }),
 ]);

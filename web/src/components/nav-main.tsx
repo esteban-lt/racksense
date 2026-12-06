@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 
 import {
@@ -12,7 +13,7 @@ import {
 interface NavItem {
   title: string;
   url: string;
-  icon?: React.ReactNode;
+  icon?: ReactNode;
   badge?: number;
 }
 

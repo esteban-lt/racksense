@@ -37,10 +37,10 @@ void main() {
   group('NodeControl.fromAttributes', () {
     test('reads every attribute with its update time', () {
       final control = NodeControl.fromAttributes({
-        'buzzer_enabled': (ts: at, value: 'false'),
-        'service_state': (ts: at, value: 'inspection'),
-        'service_request': (ts: at, value: '{"to":"damaged","channel":"ble","status":"applied"}'),
-        'assign_status': (ts: at, value: 'waiting'),
+        'buzzer_enabled': (timestamp: at, value: 'false'),
+        'service_state': (timestamp: at, value: 'inspection'),
+        'service_request': (timestamp: at, value: '{"to":"damaged","channel":"ble","status":"applied"}'),
+        'assign_status': (timestamp: at, value: 'waiting'),
       });
 
       expect(control.buzzerEnabled, isFalse);

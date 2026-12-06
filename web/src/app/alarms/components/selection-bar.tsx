@@ -3,7 +3,7 @@ import type { Alarm } from '@/interfaces/alarm';
 import type { BatchResult } from '@/lib/run-in-batches';
 import { useAcknowledgeAlarms } from '../hooks/use-acknowledge-alarms';
 import { useDeleteAlarms } from '../hooks/use-delete-alarms';
-import { isUnack } from '../utils';
+import { isUnacknowledged } from '../utils';
 import { ConfirmDeleteDialog } from './confirm-delete-dialog';
 
 interface Props {
@@ -17,7 +17,7 @@ const failureMessage = (result?: BatchResult) =>
 export const SelectionBar = ({ selected, onDone }: Props) => {
   const acknowledge = useAcknowledgeAlarms();
   const remove = useDeleteAlarms();
-  const unackIds = selected.filter(isUnack).map(({ id }) => id);
+  const unacknowledgedIds = selected.filter(isUnacknowledged).map(({ id }) => id);
   const isPending = acknowledge.isPending || remove.isPending;
   // Keep the selection on partial failures so the rest can be retried
   const clearIfAllDone = (result: BatchResult) => !result.failed && onDone();
@@ -30,10 +30,10 @@ export const SelectionBar = ({ selected, onDone }: Props) => {
       <span>{selected.length} {selected.length === 1 ? 'seleccionada' : 'seleccionadas'}</span>
       <Button
         variant="outline"
-        disabled={isPending || !unackIds.length}
-        onClick={() => acknowledge.mutate(unackIds, { onSuccess: clearIfAllDone })}
+        disabled={isPending || !unacknowledgedIds.length}
+        onClick={() => acknowledge.mutate(unacknowledgedIds, { onSuccess: clearIfAllDone })}
       >
-        {acknowledge.isPending ? 'Reconociendo...' : `Reconocer (${unackIds.length})`}
+        {acknowledge.isPending ? 'Reconociendo...' : `Reconocer (${unacknowledgedIds.length})`}
       </Button>
       <ConfirmDeleteDialog
         count={selected.length}

@@ -22,7 +22,7 @@ export const Filters = ({ summaries, search, onSearchChange, status, onStatusCha
     <div className="flex flex-wrap items-center justify-between gap-2">
       <Input
         placeholder="Buscar rack, ubicación o nodo"
-        className="w-full sm:w-64"
+        className="sm:w-64"
         value={search}
         onChange={(event) => onSearchChange(event.target.value)}
       />

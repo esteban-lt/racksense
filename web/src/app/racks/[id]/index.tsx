@@ -62,7 +62,7 @@ const Index = () => {
         <div className="grid gap-4 md:grid-cols-2">
           <div className="flex flex-col gap-4">
             <ServiceStateCard nodeId={rack.nodeId} status={status} />
-            <NodeControlCard nodeId={rack.nodeId} status={status} />
+            <NodeControlCard nodeId={rack.nodeId} status={status} className="flex-1" />
           </div>
           {thresholds && <ThresholdsCard nodeId={rack.nodeId} thresholds={thresholds} />}
         </div>

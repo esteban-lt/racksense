@@ -7,7 +7,7 @@ export const getThresholdsAction = async (nodeId: string): Promise<Thresholds> =
   const attribute = toAttributes(attributes);
 
   return {
-    tiltWarnDeg: Number(attribute.tilt_warn_deg ?? 0),
+    tiltWarningDeg: Number(attribute.tilt_warn_deg ?? 0),
     tiltAlarmDeg: Number(attribute.tilt_alarm_deg ?? 0),
     impactG: Number(attribute.impact_g ?? 0),
   };

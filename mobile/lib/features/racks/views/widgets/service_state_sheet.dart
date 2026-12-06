@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:rack_monitoring/core/theme/app_theme.dart';
 import 'package:rack_monitoring/data/models/node_control.dart';
 
 typedef ServiceStateChange = ({ServiceState to, String reason});
@@ -22,12 +23,12 @@ class _ServiceStateSheet extends StatefulWidget {
 }
 
 class _ServiceStateSheetState extends State<_ServiceStateSheet> {
-  final _reason = TextEditingController();
+  final _reasonController = TextEditingController();
   ServiceState? _target;
 
   @override
   void dispose() {
-    _reason.dispose();
+    _reasonController.dispose();
     super.dispose();
   }
 
@@ -47,7 +48,7 @@ class _ServiceStateSheetState extends State<_ServiceStateSheet> {
           Text(
             'El nodo esperará ${nodeWindow.inSeconds} segundos a que un operador pase su credencial. '
             'Sin credencial, el cambio no se aplica.',
-            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: theme.mutedBodyMedium,
           ),
           Wrap(
             spacing: 8,
@@ -63,7 +64,7 @@ class _ServiceStateSheetState extends State<_ServiceStateSheet> {
             ],
           ),
           TextField(
-            controller: _reason,
+            controller: _reasonController,
             maxLength: maxReasonLength,
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(
@@ -73,7 +74,9 @@ class _ServiceStateSheetState extends State<_ServiceStateSheet> {
             ),
           ),
           FilledButton(
-            onPressed: target == null ? null : () => Navigator.pop(context, (to: target, reason: _reason.text)),
+            onPressed: target == null
+                ? null
+                : () => Navigator.pop(context, (to: target, reason: _reasonController.text)),
             child: const Text('Pedir cambio'),
           ),
         ],

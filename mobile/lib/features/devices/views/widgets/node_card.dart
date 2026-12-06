@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:rack_monitoring/core/theme/app_theme.dart';
 import 'package:rack_monitoring/core/utils/date_format.dart';
 import 'package:rack_monitoring/data/models/node_summary.dart';
 import 'package:rack_monitoring/data/models/rack_status.dart';
@@ -14,7 +15,7 @@ class NodeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final muted = theme.mutedBodySmall;
     final lastSeen = node.lastSeen;
 
     String detail(String label, String? value) => '$label ${value ?? '—'}';

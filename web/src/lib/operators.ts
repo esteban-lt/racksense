@@ -1,6 +1,7 @@
 import type { Operator } from '@/interfaces/operator';
 import type { RackSummary } from '@/interfaces/rack-summary';
 import { normalizeRfidUid } from './rfid-uid';
+import { parseJson } from './utils';
 
 // Enough for the project; operator_uids also has to fit in the node's MQTT buffer (1024 bytes)
 export const MAX_OPERATORS = 10;
@@ -13,14 +14,6 @@ export interface NodeOperators {
   operators?: { value: Operator[]; updatedAt: number };
   operatorUids?: { value: string[]; updatedAt: number };
 }
-
-const parseJson = (value: string) => {
-  try {
-    return JSON.parse(value) as unknown;
-  } catch {
-    return undefined;
-  }
-};
 
 export const parseOperators = (value: unknown): Operator[] => {
   const raw = typeof value === 'string' ? parseJson(value) : value;
@@ -61,8 +54,6 @@ export const upsertOperator = (operators: Operator[], { uid, name }: Pick<Operat
     : [...operators, { uid, name, addedAt: now }];
 
 export const removeOperator = (operators: Operator[], uid: string) => operators.filter((operator) => operator.uid !== uid);
-
-export const operatorLabel = (operator: Operator | undefined, uid: string) => operator?.name || uid;
 
 export const findRackTagConflicts = (operators: Operator[], racks: RackSummary[]) =>
   operators.flatMap((operator) => {

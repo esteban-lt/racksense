@@ -20,10 +20,10 @@ const chartConfig = {
 export const ImpactsChart = ({ data, range, thresholds, isLoading }: Props) => {
   return (
     <ChartCard title="Impactos (g)" isEmpty={!data.length} isLoading={isLoading}>
-      <ChartContainer config={chartConfig} className="aspect-auto h-64 w-full">
+      <ChartContainer config={chartConfig} className="aspect-auto h-64">
         <BarChart data={data}>
           <CartesianGrid vertical={false} />
-          <XAxis dataKey="ts" tickFormatter={(ts) => formatTick(ts, range)} />
+          <XAxis dataKey="timestamp" tickFormatter={(timestamp) => formatTick(timestamp, range)} />
           <YAxis />
           {thresholds && (
             <ReferenceLine y={thresholds.impactG} stroke="var(--destructive)" strokeDasharray="4 4" ifOverflow="extendDomain" label={{ value: 'Umbral', position: 'insideBottomRight' }} />

@@ -21,10 +21,10 @@ export const CurrentStateCard = ({ summary }: Props) => {
       <CardHeader>
         <CardTitle>Estado actual</CardTitle>
         <CardDescription>
-          {latest ? `Actualizado: ${formatDate(latest.ts)}` : 'Sin lectura actual'}
+          {latest ? `Actualizado: ${formatDate(latest.timestamp)}` : 'Sin lectura actual'}
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+      <CardContent className="grid gap-4">
         <p className="text-4xl font-bold">
           {latest ? `${latest.tilt.toFixed(1)}°` : '—'}
           <span className="ml-2 text-sm font-normal text-muted-foreground">inclinación total</span>
@@ -32,9 +32,9 @@ export const CurrentStateCard = ({ summary }: Props) => {
         <div className="grid grid-cols-2 gap-4">
           <Stat label="Inclinación frontal" value={latest ? `${latest.tiltX.toFixed(1)}°` : '—'} />
           <Stat label="Inclinación lateral" value={latest ? `${latest.tiltY.toFixed(1)}°` : '—'} />
-          <Stat label="Vibración (RMS)" value={latest ? `${latest.vibRms.toFixed(2)} g` : '—'} />
+          <Stat label="Vibración (RMS)" value={latest ? `${latest.vibrationRms.toFixed(2)} g` : '—'} />
           <Stat
-            label={lastImpact ? `Último impacto · ${formatDate(lastImpact.ts)}` : 'Último impacto'}
+            label={lastImpact ? `Último impacto · ${formatDate(lastImpact.timestamp)}` : 'Último impacto'}
             value={lastImpact ? `${lastImpact.impactG} g` : 'Sin registros'}
           />
         </div>

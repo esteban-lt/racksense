@@ -9,7 +9,7 @@ export interface Alarm {
   type: string;
   severity: AlarmSeverity;
   status: AlarmStatus;
-  createdTs: number;
-  ackTs?: number;
-  clearTs?: number;
+  createdAt: number;
+  acknowledgedAt?: number;
+  clearedAt?: number;
 }

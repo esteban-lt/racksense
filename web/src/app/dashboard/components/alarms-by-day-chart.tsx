@@ -15,7 +15,7 @@ import { buildAlarmsByDay } from '../utils';
 
 const colors = [1, 3, 5, 2, 4].map((index) => `var(--chart-${index})`);
 
-const dayLabel = (ts: number) => format(ts, 'EEE d', { locale: es });
+const dayLabel = (day: number) => format(day, 'EEE d', { locale: es });
 
 export const AlarmsByDayChart = () => {
   const { data = [], isLoading } = useAlarmsByDay();
@@ -26,7 +26,7 @@ export const AlarmsByDayChart = () => {
 
   return (
     <ChartCard title={`Alarmas de los últimos ${ALARM_DAYS} días`} isEmpty={!data.length} isLoading={isLoading} emptyText="Sin alarmas en estos días.">
-      <ChartContainer config={chartConfig} className="aspect-auto h-64 w-full">
+      <ChartContainer config={chartConfig} className="aspect-auto h-64">
         <BarChart data={rows}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="day" tickFormatter={dayLabel} />

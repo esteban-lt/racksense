@@ -15,6 +15,4 @@ export const alarmSocket = {
       },
       ({ count }) => onCount(count ?? 0),
     ),
-
-  subscribeToActiveCount: (onCount: (count: number) => void) => alarmSocket.subscribeToCount(['ACTIVE'], onCount),
 };

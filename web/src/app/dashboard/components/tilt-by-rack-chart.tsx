@@ -14,19 +14,19 @@ export const TiltByRackChart = ({ summaries }: { summaries: RackSummary[] }) => 
   const data = summaries.flatMap(({ rack, status, latest }) => (latest ? [{ name: rack.name, tilt: latest.tilt, status }] : []));
   const thresholds = summaries.find(({ thresholds }) => thresholds)?.thresholds;
   const sharedThresholds = summaries.every(
-    (summary) => !summary.thresholds || (summary.thresholds.tiltWarnDeg === thresholds?.tiltWarnDeg && summary.thresholds.tiltAlarmDeg === thresholds.tiltAlarmDeg),
+    (summary) => !summary.thresholds || (summary.thresholds.tiltWarningDeg === thresholds?.tiltWarningDeg && summary.thresholds.tiltAlarmDeg === thresholds.tiltAlarmDeg),
   );
 
   return (
-    <ChartCard title="Inclinación actual por rack" isEmpty={!data.length} isLoading={false} emptyText="Ningún rack está enviando lecturas.">
-      <ChartContainer config={chartConfig} className="aspect-auto h-64 w-full">
+    <ChartCard title="Inclinación actual por rack" isEmpty={!data.length} emptyText="Ningún rack está enviando lecturas.">
+      <ChartContainer config={chartConfig} className="aspect-auto h-64">
         <BarChart data={data} layout="vertical">
           <CartesianGrid horizontal={false} />
           <XAxis type="number" unit="°" />
           <YAxis type="category" dataKey="name" width={60} />
           {thresholds && sharedThresholds && (
             <>
-              <ReferenceLine x={thresholds.tiltWarnDeg} stroke="var(--color-warning)" strokeDasharray="4 4" ifOverflow="extendDomain" />
+              <ReferenceLine x={thresholds.tiltWarningDeg} stroke="var(--color-warning)" strokeDasharray="4 4" ifOverflow="extendDomain" />
               <ReferenceLine x={thresholds.tiltAlarmDeg} stroke="var(--color-alarm)" strokeDasharray="4 4" ifOverflow="extendDomain" />
             </>
           )}

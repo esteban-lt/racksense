@@ -14,7 +14,7 @@ void main() {
 
   test('asks for the range up to now and rounds the tilt to two decimals', () async {
     final deviceApi = MockDeviceApi();
-    final ts = DateTime(2026, 11, 15, 10);
+    final timestamp = DateTime(2026, 11, 15, 10);
 
     when(
       () => deviceApi.getTelemetryHistory(
@@ -24,10 +24,10 @@ void main() {
         end: any(named: 'end'),
         interval: const Duration(minutes: 15),
       ),
-    ).thenAnswer((_) async => [(ts: ts, value: '3.14159')]);
+    ).thenAnswer((_) async => [(timestamp: timestamp, value: '3.14159')]);
 
     final history = await TelemetryRepository(deviceApi).getTiltHistory('node-1', HistoryRange.day);
-    expect(history, [(ts: ts, tilt: 3.14)]);
+    expect(history, [(timestamp: timestamp, tilt: 3.14)]);
 
     final call = verify(
       () => deviceApi.getTelemetryHistory(

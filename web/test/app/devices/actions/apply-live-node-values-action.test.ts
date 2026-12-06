@@ -3,7 +3,7 @@ import { applyLiveNodeValuesAction } from '@/app/devices/actions/apply-live-node
 import type { NodeSummary } from '@/interfaces/node-summary';
 import { STALE_AFTER_MS } from '@/lib/rack-status';
 
-const value = (v: string | number) => ({ ts: 1000, value: String(v) });
+const value = (rawValue: string | number) => ({ ts: 1000, value: String(rawValue) });
 
 const summary = (isActive: boolean): NodeSummary => ({ node: { id: 'n1', name: 'rack-node-01', isActive } });
 

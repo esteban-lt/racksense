@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildAlarmsByDay, buildAttentionItems, latestFirmware, signalLabel } from '@/app/dashboard/utils';
+import { buildAlarmsByDay, buildAttentionItems } from '@/app/dashboard/utils';
 import type { Alarm } from '@/interfaces/alarm';
 import type { RackSummary } from '@/interfaces/rack-summary';
 
@@ -54,8 +54,8 @@ describe('buildAttentionItems', () => {
 
 describe('buildAlarmsByDay', () => {
   const now = new Date(2026, 11, 6, 12).getTime();
-  const alarm = (type: string, createdTs: number): Alarm =>
-    ({ id: `${type}-${createdTs}`, nodeId: 'n1', type, severity: 'major', status: 'active-unack', createdTs });
+  const alarm = (type: string, createdAt: number): Alarm =>
+    ({ id: `${type}-${createdAt}`, nodeId: 'n1', type, severity: 'major', status: 'active-unack', createdAt });
 
   it('counts alarms per day and type, oldest day first', () => {
     const { rows, types } = buildAlarmsByDay(
@@ -75,16 +75,5 @@ describe('buildAlarmsByDay', () => {
       { day: new Date(2026, 11, 5).getTime(), type0: 0, type1: 0 },
       { day: new Date(2026, 11, 6).getTime(), type0: 0, type1: 2 },
     ]);
-  });
-});
-
-describe('node health helpers', () => {
-  it('labels the signal strength', () => {
-    expect([-55, -70, -85].map(signalLabel)).toEqual(['Buena', 'Regular', 'Débil']);
-  });
-
-  it('finds the newest firmware with numeric ordering', () => {
-    expect(latestFirmware(['1.3.1', undefined, '1.10.0', '1.9.2'])).toBe('1.10.0');
-    expect(latestFirmware([undefined])).toBeUndefined();
   });
 });

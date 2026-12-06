@@ -4,7 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:rack_monitoring/core/config/env.dart';
+import 'package:rack_monitoring/core/config/environment.dart';
 import 'package:rack_monitoring/core/network/session_refresher.dart';
 import 'package:rack_monitoring/data/services/session_storage.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -29,7 +29,7 @@ bool tokenExpiresSoon(String token, DateTime now) {
 class ThingsboardSocket {
   ThingsboardSocket(this._session, this._refresher);
 
-  static final _url = Uri.parse('${Env.apiUrl.replaceFirst('http', 'ws')}/api/ws');
+  static final _url = Uri.parse('${Environment.apiUrl.replaceFirst('http', 'ws')}/api/ws');
   static const _maxReconnectDelay = Duration(seconds: 30);
 
   final SessionStorage _session;

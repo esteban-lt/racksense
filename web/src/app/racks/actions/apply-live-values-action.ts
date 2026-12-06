@@ -1,4 +1,4 @@
-import { toTelemetrySample } from '@/app/devices/actions/get-latest-telemetry-sample-action';
+import { toTelemetryResponse, toTelemetrySample } from '@/app/devices/actions/get-latest-telemetry-sample-action';
 import type { RackSummary } from '@/interfaces/rack-summary';
 import { resolveRackStatus } from '@/lib/rack-status';
 import { parseRackService } from '@/lib/service-state';
@@ -28,7 +28,6 @@ export const applyLiveValuesAction = (summary: RackSummary, latest: LatestValues
     now,
   );
   const impact = timeSeries.impact_g;
-  const telemetry = Object.fromEntries(Object.entries(timeSeries).map(([key, value]) => [key, [value]]));
 
   const attributes = latest.ATTRIBUTE ?? {};
   const service = parseRackService(attributes.service_state, attributes.service_request) ?? summary.service;
@@ -37,7 +36,7 @@ export const applyLiveValuesAction = (summary: RackSummary, latest: LatestValues
     ...summary,
     status,
     service,
-    latest: status === 'offline' ? undefined : toTelemetrySample(telemetry),
-    lastImpact: impact?.ts ? { ts: impact.ts, impactG: Number(impact.value) } : summary.lastImpact,
+    latest: status === 'offline' ? undefined : toTelemetrySample(toTelemetryResponse(timeSeries)),
+    lastImpact: impact?.ts ? { timestamp: impact.ts, impactG: Number(impact.value) } : summary.lastImpact,
   };
 }

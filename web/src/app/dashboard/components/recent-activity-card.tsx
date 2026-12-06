@@ -12,9 +12,9 @@ import type { RackSummary } from '@/interfaces/rack-summary';
 import type { RfidActivity } from '@/interfaces/rfid-activity';
 import { serviceStateLabels } from '@/lib/service-state';
 
-const LIMIT = 5;
+const ACTIVITY_LIMIT = 5;
 
-const Detail = ({ row }: { row: RfidActivity }) => {
+const ActivityDetail = ({ row }: { row: RfidActivity }) => {
   if (row.change) {
     return (
       <>
@@ -27,7 +27,7 @@ const Detail = ({ row }: { row: RfidActivity }) => {
 
 export const RecentActivityCard = ({ summaries }: { summaries: RackSummary[] }) => {
   const racks = summaries.flatMap(({ rack }) => (rack.nodeId ? [rack] : []));
-  const { activity, isLoading } = useRecentRfidActivity(racks.map(({ nodeId }) => nodeId!), LIMIT);
+  const { activity, isLoading } = useRecentRfidActivity(racks.map(({ nodeId }) => nodeId!), ACTIVITY_LIMIT);
   const { data: operators } = useOperators();
   const operatorName = (uid: string) => operators?.operators.find((operator) => operator.uid === uid)?.name || uid;
 
@@ -51,16 +51,16 @@ export const RecentActivityCard = ({ summaries }: { summaries: RackSummary[] }) 
           {activity.map((row) => {
             const rack = racks.find(({ nodeId }) => nodeId === row.nodeId);
             return (
-              <Item key={`${row.nodeId}-${row.ts}`} size="xs" render={<Link to={`/racks/${rack?.id}`} />}>
+              <Item key={`${row.nodeId}-${row.timestamp}`} size="xs" render={<Link to={`/racks/${rack?.id}`} />}>
                 <ItemContent>
                   <ItemTitle>{operatorName(row.uid)}</ItemTitle>
                   <ItemDescription>
-                    Rack {rack?.name} · <Detail row={row} />
+                    Rack {rack?.name} · <ActivityDetail row={row} />
                   </ItemDescription>
                 </ItemContent>
                 <ItemActions>
                   <Badge variant={row.granted ? 'normal' : 'danger'}>{row.granted ? 'Permitido' : 'Denegado'}</Badge>
-                  <ItemDescription><RelativeTime ts={row.ts} /></ItemDescription>
+                  <ItemDescription><RelativeTime timestamp={row.timestamp} /></ItemDescription>
                 </ItemActions>
               </Item>
             );

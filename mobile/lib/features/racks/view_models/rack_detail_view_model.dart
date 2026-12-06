@@ -71,7 +71,7 @@ class RackActionsViewModel extends AsyncNotifier<void> {
 // Null marks a gap, so the chart doesn't join readings that are far apart
 List<TiltPoint?> splitAtGaps(List<TiltPoint> points, Duration interval) => [
   for (final (index, point) in points.indexed) ...[
-    if (index > 0 && point.ts.difference(points[index - 1].ts) > interval * 3) null,
+    if (index > 0 && point.timestamp.difference(points[index - 1].timestamp) > interval * 3) null,
     point,
   ],
 ];
@@ -84,10 +84,11 @@ String? statusMessage(RackSummary summary, Thresholds? thresholds) {
   return switch (status) {
     RackStatus.ok => null,
     RackStatus.alarm when thresholds == null => 'Inclinación crítica: $tilt',
-    RackStatus.alarm => 'Inclinación crítica: $tilt sobre el límite de ${thresholds!.tiltAlarmDeg.toStringAsFixed(1)}°',
+    RackStatus.alarm =>
+      'Inclinación crítica: $tilt sobre el límite de ${thresholds!.tiltAlarmDegrees.toStringAsFixed(1)}°',
     RackStatus.warning when thresholds == null => 'Inclinación alta: $tilt',
     RackStatus.warning =>
-      'Inclinación alta: $tilt sobre la advertencia de ${thresholds!.tiltWarnDeg.toStringAsFixed(1)}°',
+      'Inclinación alta: $tilt sobre la advertencia de ${thresholds!.tiltWarningDegrees.toStringAsFixed(1)}°',
     RackStatus.offline when rack.nodeId == null => null,
     RackStatus.offline when lastSeen == null => 'El nodo no ha enviado datos',
     RackStatus.offline => 'Sin conexión desde ${formatDateTime(lastSeen!)}',

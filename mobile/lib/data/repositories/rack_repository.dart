@@ -118,8 +118,7 @@ class RackRepository {
 
   // Turns the buzzer off until the rack is back to normal
   Future<void> silenceAlarm(String nodeId) async {
-    final reply = await _deviceApi.sendCommand(nodeId, 'silenceAlarm');
-    if (reply is Map && reply['ok'] == false) throw NodeCommandRejected('${reply['error'] ?? 'rejected'}');
+    throwIfRejected(await _deviceApi.sendCommand(nodeId, 'silenceAlarm'));
   }
 }
 
@@ -127,6 +126,11 @@ class NodeCommandRejected implements Exception {
   const NodeCommandRejected(this.reason);
 
   final String reason;
+}
+
+// The node answers an RPC with { ok: false, error } when it refuses the command
+void throwIfRejected(Object? reply) {
+  if (reply is Map && reply['ok'] == false) throw NodeCommandRejected('${reply['error'] ?? 'rejected'}');
 }
 
 EntityData mergeNodeValues(EntityData? previous, EntityData change) => EntityData(
@@ -144,7 +148,7 @@ String? _rackTagOf(EntityData node) => node.valueOf('ATTRIBUTE', 'rack_uid')?.to
 // A rack belongs to the node that read its RFID tag last
 Map<String, EntityData> _nodeByTag(Iterable<EntityData> nodes) {
   final readings = nodes.where((node) => _rackTagOf(node) != null).toList()
-    ..sort((a, b) => _rackTagReadAt(b).compareTo(_rackTagReadAt(a)));
+    ..sort((first, second) => _rackTagReadAt(second).compareTo(_rackTagReadAt(first)));
 
   final nodeByTag = <String, EntityData>{};
   for (final node in readings) {
@@ -158,7 +162,7 @@ String? _tagOfRack(EntityData rack) => rack.valueOf('SERVER_ATTRIBUTE', 'rfid_ui
 String _nameOfRack(EntityData rack) =>
     rack.valueOf('SERVER_ATTRIBUTE', 'rack_name') ?? rack.valueOf('ENTITY_FIELD', 'name') ?? '';
 
-DateTime? _statusAt(EntityData node) => node.latest['TIME_SERIES']?['status']?.ts;
+DateTime? _statusAt(EntityData node) => node.latest['TIME_SERIES']?['status']?.timestamp;
 
 List<RackSummary> buildRackSummaries(Iterable<EntityData> racks, Iterable<EntityData> nodes, {DateTime? now}) {
   final nodeByTag = _nodeByTag(nodes);
@@ -189,8 +193,8 @@ NodeSummary _toNodeSummary(EntityData node, EntityData? rack, DateTime now) {
     firmwareVersion: node.valueOf('ATTRIBUTE', 'firmware_version'),
     signalDbm: isOnline && signal != null ? double.parse(signal).round() : null,
     lastSeen: switch ((node.latest['TIME_SERIES']?['status'], lastActivity)) {
-      (final status?, _) when node.valueOf('TIME_SERIES', 'status') != null => status.ts,
-      (_, final ms?) => DateTime.fromMillisecondsSinceEpoch(ms),
+      (final status?, _) when node.valueOf('TIME_SERIES', 'status') != null => status.timestamp,
+      (_, final milliseconds?) => DateTime.fromMillisecondsSinceEpoch(milliseconds),
       _ => null,
     },
     rackId: rack?.id,
@@ -198,7 +202,7 @@ NodeSummary _toNodeSummary(EntityData node, EntityData? rack, DateTime now) {
   );
 }
 
-DateTime _rackTagReadAt(EntityData node) => node.latest['ATTRIBUTE']!['rack_uid']!.ts;
+DateTime _rackTagReadAt(EntityData node) => node.latest['ATTRIBUTE']!['rack_uid']!.timestamp;
 
 RackSummary _toRackSummary(EntityData rack, EntityData? node, DateTime now) {
   final telemetry = node?.latest['TIME_SERIES'] ?? {};
@@ -225,8 +229,8 @@ RackSummary _toRackSummary(EntityData rack, EntityData? node, DateTime now) {
     status: status,
     latest: status == RackStatus.offline
         ? null
-        : (ts: telemetry['status']!.ts, tilt: valueOf('tilt'), vibrationRms: valueOf('vib_rms')),
-    lastSeen: reported == null ? null : telemetry['status']!.ts,
-    lastImpact: impact == null ? null : (ts: telemetry['impact_g']!.ts, impactG: double.parse(impact)),
+        : (timestamp: telemetry['status']!.timestamp, tilt: valueOf('tilt'), vibrationRms: valueOf('vib_rms')),
+    lastSeen: reported == null ? null : telemetry['status']!.timestamp,
+    lastImpact: impact == null ? null : (timestamp: telemetry['impact_g']!.timestamp, impactG: double.parse(impact)),
   );
 }

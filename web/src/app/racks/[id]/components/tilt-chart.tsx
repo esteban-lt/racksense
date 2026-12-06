@@ -28,14 +28,14 @@ const chartConfig = {
 export const TiltChart = ({ data, range, thresholds, isLoading }: Props) => {
   return (
     <ChartCard title="Inclinación (grados)" isEmpty={!data.length} isLoading={isLoading}>
-      <ChartContainer config={chartConfig} className="aspect-auto h-72 w-full">
+      <ChartContainer config={chartConfig} className="aspect-auto h-72">
         <LineChart data={data}>
           <CartesianGrid vertical={false} />
-          <XAxis dataKey="ts" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(ts) => formatTick(ts, range)} />
+          <XAxis dataKey="timestamp" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(timestamp) => formatTick(timestamp, range)} />
           <YAxis unit="°" />
           {thresholds && (
             <>
-              <ReferenceLine y={thresholds.tiltWarnDeg} stroke="var(--chart-4)" strokeDasharray="4 4" ifOverflow="extendDomain" label={{ value: 'Advertencia', position: 'insideTopRight' }} />
+              <ReferenceLine y={thresholds.tiltWarningDeg} stroke="var(--chart-4)" strokeDasharray="4 4" ifOverflow="extendDomain" label={{ value: 'Advertencia', position: 'insideTopRight' }} />
               <ReferenceLine y={thresholds.tiltAlarmDeg} stroke="var(--destructive)" strokeDasharray="4 4" ifOverflow="extendDomain" label={{ value: 'Alarma', position: 'insideBottomRight' }} />
             </>
           )}

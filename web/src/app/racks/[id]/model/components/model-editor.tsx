@@ -36,7 +36,7 @@ export const ModelEditor = ({ rackId, rackName, initialConfig, alarmDeg }: Props
   const [highlight, setHighlight] = useTiltHighlight();
   const factor = highlightFactor(alarmDeg);
 
-  const update = (changes: Partial<RackModelConfig>) => {
+  const updateConfig = (changes: Partial<RackModelConfig>) => {
     const before = resolveParams(config);
     const next = { ...config, ...changes };
     // A sensor sitting on the last post stays on the last post when the post count changes
@@ -44,7 +44,7 @@ export const ModelEditor = ({ rackId, rackName, initialConfig, alarmDeg }: Props
     setConfig(next);
   };
 
-  const hit = (direction: RackImpact['direction']) => setImpact({ ts: Date.now(), impactG: simulation.impactG, direction });
+  const simulateImpact = (direction: RackImpact['direction']) => setImpact({ timestamp: Date.now(), impactG: simulation.impactG, direction });
 
   return (
     <>
@@ -81,8 +81,8 @@ export const ModelEditor = ({ rackId, rackName, initialConfig, alarmDeg }: Props
           </CardContent>
         </Card>
 
-        <div className="flex flex-col gap-4">
-          <ModelControls config={config} onChange={update} />
+        <div className="grid gap-4">
+          <ModelControls config={config} onChange={updateConfig} />
 
           <Card>
             <CardHeader>
@@ -119,8 +119,8 @@ export const ModelEditor = ({ rackId, rackName, initialConfig, alarmDeg }: Props
               />
               <div className="flex flex-wrap gap-2">
                 <HighlightToggle factor={factor} pressed={highlight} onPressedChange={setHighlight} />
-                <Button variant="outline" onClick={() => hit([0, -1])}>Golpe frontal</Button>
-                <Button variant="outline" onClick={() => hit([Math.random() < 0.5 ? -1 : 1, 0])}>Golpe lateral</Button>
+                <Button variant="outline" onClick={() => simulateImpact([0, -1])}>Golpe frontal</Button>
+                <Button variant="outline" onClick={() => simulateImpact([Math.random() < 0.5 ? -1 : 1, 0])}>Golpe lateral</Button>
               </div>
             </CardContent>
           </Card>

@@ -1,4 +1,4 @@
-typedef LatestValue = ({DateTime ts, String value});
+typedef LatestValue = ({DateTime timestamp, String value});
 
 // Latest values grouped by key type (TIME_SERIES, ATTRIBUTE...) and then by key
 typedef LatestValues = Map<String, Map<String, LatestValue>>;
@@ -16,7 +16,10 @@ class EntityData {
         for (final MapEntry(key: type, value: values) in latest.entries)
           type: {
             for (final MapEntry(:key, :value) in (values as Map<String, dynamic>).entries)
-              key: (ts: DateTime.fromMillisecondsSinceEpoch(value['ts'] as int), value: '${value['value'] ?? ''}'),
+              key: (
+                timestamp: DateTime.fromMillisecondsSinceEpoch(value['ts'] as int),
+                value: '${value['value'] ?? ''}',
+              ),
           },
       },
     );

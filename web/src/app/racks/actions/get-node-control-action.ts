@@ -4,6 +4,8 @@ import { deviceApi } from '@/app/devices/api/device-api';
 
 const CALIBRATION_STATUSES: CalibrationStatus[] = ['none', 'scheduled', 'running', 'ok', 'failed'];
 
+export const isCalibrationInProgress = (status: CalibrationStatus | undefined) => status === 'scheduled' || status === 'running';
+
 export const NODE_CONTROL_KEYS = [
   'buzzer_enabled',
   'calibrated',

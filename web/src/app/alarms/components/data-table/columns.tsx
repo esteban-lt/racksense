@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import type { Alarm } from '@/interfaces/alarm';
 import { formatDate } from '@/lib/utils';
-import { isActive, isUnack, severityLabels, severityVariants } from '../../utils';
+import { isActive, isUnacknowledged, severityLabels, severityVariants } from '../../utils';
 import { AcknowledgeButton } from '../acknowledge-button';
 import { DeleteAlarmButton } from '../delete-alarm-button';
 import { type DataTableFeatures } from '@/components/data-table/data-table-features';
@@ -11,7 +11,7 @@ import { type DataTableFeatures } from '@/components/data-table/data-table-featu
 const columnHelper = createColumnHelper<DataTableFeatures, Alarm>();
 
 export const columns = columnHelper.columns([
-  columnHelper.accessor('createdTs', {
+  columnHelper.accessor('createdAt', {
     header: 'Fecha y hora',
     cell: (info) => formatDate(info.getValue()),
   }),
@@ -41,7 +41,7 @@ export const columns = columnHelper.columns([
     cell: ({ row }) => (
       <div className="flex items-center gap-2">
         <Badge variant="outline">{isActive(row.original) ? 'Activa' : 'Limpiada'}</Badge>
-        {isUnack(row.original) && <Badge variant="warning">Sin reconocer</Badge>}
+        {isUnacknowledged(row.original) && <Badge variant="warning">Sin reconocer</Badge>}
       </div>
     ),
   }),
@@ -50,7 +50,7 @@ export const columns = columnHelper.columns([
     header: 'Acción',
     cell: ({ row }) => (
       <div className="flex items-center gap-1">
-        {isUnack(row.original) && <AcknowledgeButton alarmId={row.original.id} />}
+        {isUnacknowledged(row.original) && <AcknowledgeButton alarmId={row.original.id} />}
         <DeleteAlarmButton alarmId={row.original.id} />
       </div>
     ),

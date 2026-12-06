@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rack_monitoring/core/router/app_router.dart';
+import 'package:rack_monitoring/core/theme/app_theme.dart';
 import 'package:rack_monitoring/features/auth/views/widgets/user_menu_button.dart';
 import 'package:rack_monitoring/features/scan/view_models/scan_view_model.dart';
 import 'package:rack_monitoring/features/scan/views/widgets/scan_zone.dart';
@@ -124,7 +125,7 @@ class _ScanLayout extends StatelessWidget {
           Text('Acerca el celular al tag del rack', style: theme.textTheme.titleLarge, textAlign: TextAlign.center),
           Text(
             'Apoya la parte trasera del teléfono sobre el tag NFC pegado en el rack y mantenlo quieto un momento.',
-            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: theme.mutedBodyMedium,
             textAlign: TextAlign.center,
           ),
           Center(child: zone),

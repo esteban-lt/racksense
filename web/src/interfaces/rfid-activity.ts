@@ -4,7 +4,7 @@ export type RfidAction = 'service_change' | 'none';
 
 // One badge read on a node, joined with the state change it confirmed
 export interface RfidActivity {
-  ts: number;
+  timestamp: number;
   uid: string;
   granted: boolean;
   action: RfidAction;

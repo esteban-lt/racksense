@@ -11,19 +11,19 @@ interface Props {
 }
 
 const chartConfig = {
-  vibRms: { label: 'Vibración', color: 'var(--chart-1)' },
+  vibrationRms: { label: 'Vibración', color: 'var(--chart-1)' },
 } satisfies ChartConfig;
 
 export const VibrationChart = ({ data, range, isLoading }: Props) => {
   return (
     <ChartCard title="Vibración (g, RMS)" isEmpty={!data.length} isLoading={isLoading}>
-      <ChartContainer config={chartConfig} className="aspect-auto h-64 w-full">
+      <ChartContainer config={chartConfig} className="aspect-auto h-64">
         <LineChart data={data}>
           <CartesianGrid vertical={false} />
-          <XAxis dataKey="ts" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(ts) => formatTick(ts, range)} />
+          <XAxis dataKey="timestamp" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(timestamp) => formatTick(timestamp, range)} />
           <YAxis />
           <ChartTooltip content={<ChartTooltipContent labelFormatter={tooltipTime} />} />
-          <Line dataKey="vibRms" stroke="var(--color-vibRms)" dot={false} />
+          <Line dataKey="vibrationRms" stroke="var(--color-vibrationRms)" dot={false} />
         </LineChart>
       </ChartContainer>
     </ChartCard>

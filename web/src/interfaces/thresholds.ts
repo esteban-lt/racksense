@@ -1,5 +1,5 @@
 export interface Thresholds {
-  tiltWarnDeg: number;
+  tiltWarningDeg: number;
   tiltAlarmDeg: number;
   impactG: number;
 }

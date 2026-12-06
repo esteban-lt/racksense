@@ -8,10 +8,8 @@ export const useSaveOperators = () => {
   const { data } = useOperators();
   const nodeIds = data?.nodes.map(({ id }) => id) ?? [];
 
-  const mutation = useMutation({
+  return useMutation({
     mutationFn: (operators: Operator[]) => saveOperatorsAction(operators, nodeIds),
     onSettled: () => queryClient.invalidateQueries({ queryKey: operatorsQueryKey }),
   });
-
-  return mutation;
 }

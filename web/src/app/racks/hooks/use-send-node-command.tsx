@@ -1,11 +1,11 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { sendNodeCommandAction, type NodeCommand } from '../actions/send-node-command-action';
 
 export const useSendNodeCommand = (nodeId: string) => {
   const queryClient = useQueryClient();
   const refreshControl = () => queryClient.invalidateQueries({ queryKey: ['node-control', nodeId] });
 
-  const mutation = useMutation({
+  return useMutation({
     mutationFn: (command: NodeCommand) => sendNodeCommandAction(nodeId, command),
     onSuccess: (_data, command) => {
       refreshControl();
@@ -13,6 +13,4 @@ export const useSendNodeCommand = (nodeId: string) => {
       if (command.method === 'calibrate') setTimeout(refreshControl, 1500);
     },
   });
-
-  return mutation;
 }

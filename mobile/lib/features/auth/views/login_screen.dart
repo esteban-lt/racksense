@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:rack_monitoring/core/theme/app_theme.dart';
 import 'package:rack_monitoring/core/utils/validators.dart';
 import 'package:rack_monitoring/features/auth/view_models/login_view_model.dart';
 
@@ -56,7 +57,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       const SizedBox(height: 8),
                       Text(
                         'Inicia sesión con tu cuenta de ThingsBoard para ver el estado de los racks y recibir alertas.',
-                        style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                        style: theme.mutedBodyMedium,
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 32),
@@ -113,7 +114,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       const SizedBox(height: 16),
                       Text(
                         '¿Problemas para ingresar? Contacta al administrador.',
-                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                        style: theme.mutedBodySmall,
                         textAlign: TextAlign.center,
                       ),
                     ],

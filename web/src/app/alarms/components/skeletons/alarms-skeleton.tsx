@@ -1,12 +1,12 @@
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
-import { LineSkeleton } from './line-skeleton';
+import { LineSkeleton } from '@/components/skeletons/line-skeleton';
 
 // One entry per filter: severidad, rack, estado, rango de fechas
 const filterWidths = ['w-47', 'w-36.5', 'w-40.5', 'w-38.5'];
 
-// Fecha y hora, Rack, Tipo, Severidad, Estado, AcciÃ³n (the checkbox column goes first)
+// Fecha y hora, Rack, Tipo, Severidad, Estado, Acción (the checkbox column goes first)
 const headerWidths = ['w-21.5', 'w-8', 'w-7.5', 'w-17', 'w-11.5', 'w-11.5'];
 
 // Text bars of each row (fecha y hora, rack, tipo) and its severity badge, varied like real
@@ -53,7 +53,7 @@ const TableSkeleton = () => {
               </TableCell>
               {textBars.map((width, cell) => (
                 <TableCell key={cell}>
-                  <LineSkeleton className="h-5" bar={cn('h-3.5', width)} />
+                  <LineSkeleton className="h-5" barClassName={cn('h-3.5', width)} />
                 </TableCell>
               ))}
               <TableCell>
@@ -83,12 +83,12 @@ const PaginationSkeleton = () => {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex items-center gap-2">
-        <LineSkeleton className="h-5" bar="h-3.5 w-26" />
+        <LineSkeleton className="h-5" barClassName="h-3.5 w-26" />
         <Skeleton className="h-8 w-14" />
       </div>
       <div className="flex items-center gap-0.5">
         <Skeleton className="h-8 w-8.25 sm:w-23.5" />
-        <LineSkeleton className="h-5 px-4" bar="h-3.5 w-22" />
+        <LineSkeleton className="h-5 px-4" barClassName="h-3.5 w-22" />
         <Skeleton className="h-8 w-8.25 sm:w-25.5" />
       </div>
     </div>

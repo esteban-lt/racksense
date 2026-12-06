@@ -1,11 +1,11 @@
 export type NodeStatus = 'ok' | 'warning' | 'alarm';
 
 export interface TelemetrySample {
-  ts: number;
+  timestamp: number;
   tilt: number;
   tiltX: number;
   tiltY: number;
-  vibRms: number;
+  vibrationRms: number;
   accelX: number;
   accelY: number;
   accelZ: number;

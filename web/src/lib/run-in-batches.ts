@@ -4,11 +4,11 @@ export interface BatchResult {
 }
 
 // Runs a few requests at a time and counts failures instead of stopping at the first one
-export const runInBatches = async <T>(items: T[], task: (item: T) => Promise<unknown>, size = 5): Promise<BatchResult> => {
+export const runInBatches = async <T>(items: T[], task: (item: T) => Promise<unknown>, batchSize = 5): Promise<BatchResult> => {
   let failed = 0;
 
-  for (let i = 0; i < items.length; i += size) {
-    const results = await Promise.allSettled(items.slice(i, i + size).map(task));
+  for (let start = 0; start < items.length; start += batchSize) {
+    const results = await Promise.allSettled(items.slice(start, start + batchSize).map(task));
     failed += results.filter(({ status }) => status === 'rejected').length;
   }
 

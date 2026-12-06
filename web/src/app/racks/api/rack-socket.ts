@@ -25,7 +25,6 @@ export const rackSocket = {
       ({ data, update }) => onUpdate(update ?? data?.data ?? []),
     ),
 
-  // Notifies when any of the given keys of one node changes
   subscribeToNodeKeys: (nodeId: string, keys: { type: string; key: string }[], onChange: () => void) =>
     thingsboardSocket.subscribe(
       {

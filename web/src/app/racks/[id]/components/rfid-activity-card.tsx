@@ -28,7 +28,7 @@ const columnHelper = createColumnHelper<DataTableFeatures, RfidActivity>();
 
 const buildColumns = (operatorByUid: Map<string, Operator>) =>
   columnHelper.columns([
-    columnHelper.accessor('ts', {
+    columnHelper.accessor('timestamp', {
       header: 'Timestamp',
       cell: (info) => <span className="whitespace-nowrap">{formatDate(info.getValue())}</span>,
     }),
@@ -37,7 +37,7 @@ const buildColumns = (operatorByUid: Map<string, Operator>) =>
       cell: ({ row }) => {
         const operator = operatorByUid.get(row.original.uid);
         return (
-          <div className="flex flex-col items-start gap-1">
+          <div className="grid gap-1">
             {operator?.name && <span className="font-bold">{operator.name}</span>}
             <span className="font-mono text-xs text-muted-foreground">{row.original.uid || '—'}</span>
           </div>
@@ -124,7 +124,7 @@ export const RfidActivityCard = ({ nodeId, rackName }: Props) => {
           </Button>
         </CardAction>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+      <CardContent className="grid gap-3">
         {isError ? (
           <p className="text-sm text-destructive">No se pudo cargar la actividad RFID.</p>
         ) : (
