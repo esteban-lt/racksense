@@ -15,6 +15,7 @@ import {
   BellRingIcon,
   BoxesIcon,
   CpuIcon,
+  IdCardIcon,
   LayoutDashboardIcon,
 } from 'lucide-react';
 
@@ -34,6 +35,11 @@ const data = {
       title: 'Dispositivos',
       url: '/devices',
       icon: <CpuIcon />,
+    },
+    {
+      title: 'Operadores',
+      url: '/operators',
+      icon: <IdCardIcon />,
     },
     {
       title: 'Alarmas',
