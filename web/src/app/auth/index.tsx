@@ -13,7 +13,7 @@ const Index = () => {
           <div className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <AppLogo className="size-4" />
           </div>
-          Monitoreo de racks
+          RackSense
         </div>
         <div className="flex flex-1 items-center justify-center">
           <div className="w-full max-w-xs">
