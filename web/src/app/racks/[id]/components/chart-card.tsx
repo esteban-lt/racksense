@@ -6,10 +6,11 @@ interface Props {
   title: string;
   isEmpty: boolean;
   isLoading: boolean;
+  emptyText?: string;
   children: ReactNode;
 }
 
-export const ChartCard = ({ title, isEmpty, isLoading, children }: Props) => {
+export const ChartCard = ({ title, isEmpty, isLoading, emptyText = 'Sin datos en este periodo.', children }: Props) => {
   return (
     <Card>
       <CardHeader>
@@ -19,7 +20,7 @@ export const ChartCard = ({ title, isEmpty, isLoading, children }: Props) => {
         {isLoading ? (
           <Skeleton className="h-72" />
         ) : isEmpty ? (
-          <p className="text-sm text-muted-foreground">Sin datos en este periodo.</p>
+          <p className="text-sm text-muted-foreground">{emptyText}</p>
         ) : (
           children
         )}

@@ -1,13 +1,13 @@
 import { thingsboardSocket } from '@/services/api/thingsboard-socket';
 
 export const alarmSocket = {
-  subscribeToActiveCount: (onCount: (count: number) => void) =>
+  subscribeToCount: (statusList: string[], onCount: (count: number) => void) =>
     thingsboardSocket.subscribe(
       {
         type: 'ALARM_COUNT',
         query: {
           entityFilter: { type: 'entityType', entityType: 'DEVICE' },
-          statusList: ['ACTIVE'],
+          statusList,
           severityList: [],
           typeList: [],
           searchPropagatedAlarms: false,
@@ -15,4 +15,6 @@ export const alarmSocket = {
       },
       ({ count }) => onCount(count ?? 0),
     ),
+
+  subscribeToActiveCount: (onCount: (count: number) => void) => alarmSocket.subscribeToCount(['ACTIVE'], onCount),
 };

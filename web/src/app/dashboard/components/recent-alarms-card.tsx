@@ -10,7 +10,7 @@ export const RecentAlarmsCard = () => {
   const { data, isLoading } = useAlarms({ filters: { severity: 'all', status: 'all', nodeId: 'all' }, pageSize: 5 });
 
   return (
-    <Card className="xl:col-span-2">
+    <Card>
       <CardHeader>
         <CardTitle>Alarmas recientes</CardTitle>
         <CardAction>
