@@ -1,0 +1,23 @@
+{
+  "id": {
+    "entityType": "RULE_CHAIN",
+    "id": "f7b79db0-c599-11f1-a6e5-11e8fa25cdfc"
+  },
+  "createdTime": 1791740050187,
+  "tenantId": {
+    "entityType": "TENANT",
+    "id": "f7b5f000-c599-11f1-a6e5-11e8fa25cdfc"
+  },
+  "name": "Root Rule Chain",
+  "type": "CORE",
+  "firstRuleNodeId": {
+    "entityType": "RULE_NODE",
+    "id": "f7b8d634-c599-11f1-a6e5-11e8fa25cdfc"
+  },
+  "root": true,
+  "debugMode": false,
+  "externalId": null,
+  "version": 2,
+  "configuration": null,
+  "additionalInfo": null
+}
