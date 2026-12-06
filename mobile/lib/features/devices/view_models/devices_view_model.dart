@@ -30,5 +30,5 @@ List<NodeSummary> filterNodes(List<NodeSummary> nodes, {required String search, 
     for (final node in nodes)
       if (filter?.matches(node) ?? true)
         if ([node.name, node.mac, node.ip].nonNulls.any((text) => text.toLowerCase().contains(term))) node,
-  ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  ]..sort((first, second) => first.name.toLowerCase().compareTo(second.name.toLowerCase()));
 }

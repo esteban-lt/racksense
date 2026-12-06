@@ -49,9 +49,9 @@ final node = NodeSummary(
 final rackInAlarm = RackSummary(
   rack: const Rack(id: 'rack-1', name: 'B-02', location: 'Pasillo B', nodeId: 'node-1', nodeName: 'Nodo-04'),
   status: RackStatus.alarm,
-  latest: (ts: readAt, tilt: 5.8, vibrationRms: 0.1),
+  latest: (timestamp: readAt, tilt: 5.8, vibrationRms: 0.1),
   lastSeen: readAt,
-  lastImpact: (ts: readAt, impactG: 2.35),
+  lastImpact: (timestamp: readAt, impactG: 2.35),
 );
 
 class FakeAlarmRepository extends Fake implements AlarmRepository {
@@ -89,9 +89,9 @@ Future<void> pumpApp(
         rackSummariesProvider.overrideWithValue(AsyncData(summaries)),
         nodeSummariesProvider.overrideWithValue(AsyncData(nodes)),
         thresholdsProvider.overrideWith(
-          (ref, nodeId) => const Thresholds(tiltWarnDeg: 3, tiltAlarmDeg: 5, impactG: 1.8),
+          (ref, nodeId) => const Thresholds(tiltWarningDegrees: 3, tiltAlarmDegrees: 5, impactG: 1.8),
         ),
-        tiltHistoryProvider.overrideWith((ref, query) => <TiltPoint>[(ts: readAt, tilt: 5.8)]),
+        tiltHistoryProvider.overrideWith((ref, query) => <TiltPoint>[(timestamp: readAt, tilt: 5.8)]),
         rackAlarmsProvider.overrideWith((ref, nodeId) => alarms),
         activeAlarmCountProvider.overrideWithValue(const AsyncData(0)),
         unacknowledgedAlarmCountProvider.overrideWithValue(const AsyncData(3)),

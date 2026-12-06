@@ -11,9 +11,9 @@ final rackSummariesProvider = StreamProvider.autoDispose<List<RackSummary>>(
 const _urgency = [RackStatus.alarm, RackStatus.warning, RackStatus.offline, RackStatus.ok];
 
 List<RackSummary> sortRacksByUrgency(List<RackSummary> summaries) => [...summaries]
-  ..sort((a, b) {
-    final byStatus = _urgency.indexOf(a.status).compareTo(_urgency.indexOf(b.status));
-    return byStatus != 0 ? byStatus : a.rack.name.toLowerCase().compareTo(b.rack.name.toLowerCase());
+  ..sort((first, second) {
+    final byStatus = _urgency.indexOf(first.status).compareTo(_urgency.indexOf(second.status));
+    return byStatus != 0 ? byStatus : first.rack.name.toLowerCase().compareTo(second.rack.name.toLowerCase());
   });
 
 // A null status keeps every rack
@@ -28,6 +28,6 @@ List<RackSummary> filterRacks(List<RackSummary> summaries, {required String sear
 }
 
 DateTime? lastUpdate(List<RackSummary> summaries) => summaries
-    .map((summary) => summary.latest?.ts)
+    .map((summary) => summary.latest?.timestamp)
     .nonNulls
-    .fold<DateTime?>(null, (newest, ts) => newest == null || ts.isAfter(newest) ? ts : newest);
+    .fold<DateTime?>(null, (newest, timestamp) => newest == null || timestamp.isAfter(newest) ? timestamp : newest);

@@ -9,8 +9,12 @@ class StatusColors extends ThemeExtension<StatusColors> {
   factory StatusColors.from(ColorScheme scheme) {
     // Each status gets tones that match the app brightness
     StatusColor tones(Color seed) {
-      final tonal = ColorScheme.fromSeed(seedColor: seed, brightness: scheme.brightness);
-      return (color: tonal.primary, container: tonal.primaryContainer, onContainer: tonal.onPrimaryContainer);
+      final tonalScheme = ColorScheme.fromSeed(seedColor: seed, brightness: scheme.brightness);
+      return (
+        color: tonalScheme.primary,
+        container: tonalScheme.primaryContainer,
+        onContainer: tonalScheme.onPrimaryContainer,
+      );
     }
 
     return StatusColors({

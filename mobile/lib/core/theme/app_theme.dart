@@ -8,3 +8,10 @@ ThemeData buildTheme(Brightness brightness) {
 
   return ThemeData(colorScheme: colorScheme, extensions: [StatusColors.from(colorScheme)]);
 }
+
+// Secondary text: the regular text style in the muted color of the scheme
+extension MutedTextStyles on ThemeData {
+  TextStyle? get mutedBodySmall => textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant);
+
+  TextStyle? get mutedBodyMedium => textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant);
+}

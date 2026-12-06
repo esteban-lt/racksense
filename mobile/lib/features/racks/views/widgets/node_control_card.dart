@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:rack_monitoring/core/theme/app_theme.dart';
 import 'package:rack_monitoring/data/models/node_control.dart';
 import 'package:rack_monitoring/features/racks/view_models/node_control_view_model.dart';
 import 'package:rack_monitoring/features/racks/views/widgets/service_state_sheet.dart';
@@ -70,19 +71,19 @@ class _NodeControlCardState extends ConsumerState<NodeControlCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final reported = ref.watch(nodeControlProvider(widget.nodeId)).value;
-    final ble = ref.watch(bleStatusProvider(widget.nodeId)).value;
-    final control = ble == null ? reported : reported?.withBle(ble);
+    final bleStatus = ref.watch(bleStatusProvider(widget.nodeId)).value;
+    final control = bleStatus == null ? reported : reported?.withBle(bleStatus);
     final isBusy = ref.watch(nodeControlActionsProvider(widget.nodeId)).isLoading;
     final state = control?.serviceState ?? ServiceState.operational;
 
     // Buzzer and tag go over Wi-Fi only; a state change can also go over BLE when the node is nearby
     final isDisabled = widget.isOffline || isBusy || control == null;
-    final canReachOverBle = ble != null || control?.mac != null;
+    final canReachOverBle = bleStatus != null || control?.mac != null;
     final canChangeState = !isBusy && control != null && (!widget.isOffline || canReachOverBle);
     // Without Wi-Fi or BLE the last request ThingsBoard saw may be stale
-    final isWaiting = (control?.isWaitingForBadge ?? false) && !(widget.isOffline && ble == null);
-    final canCancel = !isBusy && control != null && (!widget.isOffline || ble != null);
-    final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final isWaiting = (control?.isWaitingForBadge ?? false) && !(widget.isOffline && bleStatus == null);
+    final canCancel = !isBusy && control != null && (!widget.isOffline || bleStatus != null);
+    final mutedStyle = theme.mutedBodySmall;
 
     return Card.outlined(
       child: Padding(
@@ -105,15 +106,15 @@ class _NodeControlCardState extends ConsumerState<NodeControlCard> {
                   ),
                   Text(
                     'Cada cambio se confirma pasando una credencial de operador por el lector del nodo.',
-                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    style: mutedStyle,
                   ),
-                  if (control != null) ..._messages(control, theme),
-                  if (ble != null)
+                  if (control != null) ..._progressMessages(control, theme),
+                  if (bleStatus != null)
                     Row(
                       spacing: 6,
                       children: [
                         Icon(Icons.bluetooth_connected, size: 16, color: theme.colorScheme.primary),
-                        Text('Conectado al nodo por Bluetooth', style: muted),
+                        Text('Conectado al nodo por Bluetooth', style: mutedStyle),
                       ],
                     )
                   else if (widget.isOffline)
@@ -121,7 +122,7 @@ class _NodeControlCardState extends ConsumerState<NodeControlCard> {
                       canReachOverBle
                           ? 'El nodo está sin conexión a ThingsBoard. Cerca del nodo puedes cambiar su estado por Bluetooth.'
                           : 'El nodo está sin conexión; los cambios no están disponibles.',
-                      style: muted,
+                      style: mutedStyle,
                     ),
                   if (isBusy) const LinearProgressIndicator(),
                   Wrap(
@@ -159,48 +160,46 @@ class _NodeControlCardState extends ConsumerState<NodeControlCard> {
     );
   }
 
-  List<Widget> _messages(NodeControl control, ThemeData theme) {
-    final error = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error);
-    final muted = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+  List<Widget> _progressMessages(NodeControl control, ThemeData theme) {
+    final errorStyle = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error);
+    final mutedStyle = theme.mutedBodyMedium;
     final messages = <Widget>[];
 
     if (control.serviceRequest case final request?) {
       final target = request.to.label;
-      final left = secondsLeft(request.updatedAt, _now);
+      final secondsRemaining = secondsLeft(request.updatedAt, _now);
       switch (request.status) {
         case ServiceRequestStatus.waiting:
-          messages.add(
-            Text(
-              'Cambio a $target pedido desde ${channelLabel(request.channel)}. '
-              '${left > 0 ? 'Pasa una credencial de operador por el lector del nodo. Quedan $left s.' : 'Esperando la respuesta del nodo...'}',
-            ),
-          );
+          final nextStep = secondsRemaining > 0
+              ? 'Pasa una credencial de operador por el lector del nodo. Quedan $secondsRemaining s.'
+              : 'Esperando la respuesta del nodo...';
+          messages.add(Text('Cambio a $target pedido desde ${channelLabel(request.channel)}. $nextStep'));
         case _ when !isRecent(request.updatedAt, _now):
           break;
         case ServiceRequestStatus.applied:
-          messages.add(Text('Cambio a $target confirmado con credencial.', style: muted));
+          messages.add(Text('Cambio a $target confirmado con credencial.', style: mutedStyle));
         case ServiceRequestStatus.expired:
-          messages.add(Text('El cambio a $target expiró: nadie pasó una credencial válida.', style: error));
+          messages.add(Text('El cambio a $target expiró: nadie pasó una credencial válida.', style: errorStyle));
         case ServiceRequestStatus.cancelled:
-          messages.add(Text('El cambio a $target se canceló.', style: muted));
+          messages.add(Text('El cambio a $target se canceló.', style: mutedStyle));
       }
     }
 
     if (control.assignUpdatedAt case final assignedAt?) {
-      final left = secondsLeft(assignedAt, _now);
+      final secondsRemaining = secondsLeft(assignedAt, _now);
       switch (control.assignStatus) {
         case AssignStatus.waiting:
           messages.add(
             Text(
-              left > 0
-                  ? 'Acerca el tag del rack al lector del nodo. Quedan $left s.'
+              secondsRemaining > 0
+                  ? 'Acerca el tag del rack al lector del nodo. Quedan $secondsRemaining s.'
                   : 'Esperando la respuesta del nodo...',
             ),
           );
         case AssignStatus.done when isRecent(assignedAt, _now):
-          messages.add(Text('Tag asignado al nodo.', style: muted));
+          messages.add(Text('Tag asignado al nodo.', style: mutedStyle));
         case AssignStatus.expired when isRecent(assignedAt, _now):
-          messages.add(Text('La ventana de asignación expiró sin leer un tag.', style: error));
+          messages.add(Text('La ventana de asignación expiró sin leer un tag.', style: errorStyle));
         default:
           break;
       }

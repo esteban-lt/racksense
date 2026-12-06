@@ -79,11 +79,11 @@ class _TiltChart extends StatelessWidget {
     final statusColors = theme.extension<StatusColors>()!;
     final labelStyle = theme.textTheme.labelSmall!.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final end = DateTime.now();
-    final highest = [...points.map((point) => point.tilt), thresholds?.tiltAlarmDeg ?? 0].reduce(max);
+    final highest = [...points.map((point) => point.tilt), thresholds?.tiltAlarmDegrees ?? 0].reduce(max);
 
     final spots = [
       for (final point in splitAtGaps(points, range.interval))
-        point == null ? FlSpot.nullSpot : FlSpot(point.ts.millisecondsSinceEpoch.toDouble(), point.tilt),
+        point == null ? FlSpot.nullSpot : FlSpot(point.timestamp.millisecondsSinceEpoch.toDouble(), point.tilt),
     ];
 
     // A reading between two gaps has no line, so it needs a dot to be seen
@@ -121,9 +121,9 @@ class _TiltChart extends StatelessWidget {
         ],
         extraLinesData: ExtraLinesData(
           horizontalLines: [
-            if (thresholds case final thresholds? when thresholds.tiltAlarmDeg > 0) ...[
-              thresholdLine(thresholds.tiltWarnDeg, 'Advertencia', RackStatus.warning),
-              thresholdLine(thresholds.tiltAlarmDeg, 'Alarma', RackStatus.alarm),
+            if (thresholds case final thresholds? when thresholds.tiltAlarmDegrees > 0) ...[
+              thresholdLine(thresholds.tiltWarningDegrees, 'Advertencia', RackStatus.warning),
+              thresholdLine(thresholds.tiltAlarmDegrees, 'Alarma', RackStatus.alarm),
             ],
           ],
         ),

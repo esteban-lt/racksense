@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:rack_monitoring/core/theme/app_theme.dart';
 import 'package:rack_monitoring/core/theme/status_colors.dart';
 import 'package:rack_monitoring/core/utils/date_format.dart';
 import 'package:rack_monitoring/data/models/rack_status.dart';
@@ -14,9 +15,9 @@ class RackCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final RackSummary(:rack, :status, :latest, :lastSeen) = summary;
+    final RackSummary(:rack, :status, :latest) = summary;
     final theme = Theme.of(context);
-    final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final muted = theme.mutedBodySmall;
     final alarmColors = theme.extension<StatusColors>()!.of(RackStatus.alarm);
     final isAlarm = status == RackStatus.alarm;
 
@@ -73,16 +74,9 @@ class RackCard extends StatelessWidget {
                     ],
                   ),
                   if (latest != null)
-                    RelativeTime(latest.ts, style: muted)
+                    RelativeTime(latest.timestamp, style: muted)
                   else
-                    Text(
-                      rack.nodeId == null
-                          ? 'Sin nodo asignado'
-                          : lastSeen == null
-                          ? 'Sin datos del nodo'
-                          : 'último dato ${formatDateTime(lastSeen)}',
-                      style: muted,
-                    ),
+                    Text(_noReadingLabel(), style: muted),
                 ],
               ),
             ],
@@ -90,5 +84,11 @@ class RackCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _noReadingLabel() {
+    if (summary.rack.nodeId == null) return 'Sin nodo asignado';
+    if (summary.lastSeen case final lastSeen?) return 'último dato ${formatDateTime(lastSeen)}';
+    return 'Sin datos del nodo';
   }
 }

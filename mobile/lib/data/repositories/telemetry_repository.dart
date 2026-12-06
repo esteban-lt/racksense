@@ -21,6 +21,9 @@ class TelemetryRepository {
       interval: range.interval,
     );
 
-    return [for (final (:ts, :value) in history) (ts: ts, tilt: (double.parse(value) * 100).round() / 100)];
+    return [
+      for (final (:timestamp, :value) in history)
+        (timestamp: timestamp, tilt: (double.parse(value) * 100).round() / 100),
+    ];
   }
 }

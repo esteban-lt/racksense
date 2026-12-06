@@ -15,8 +15,8 @@ class MockDeviceApi extends Mock implements DeviceApi {}
 
 final readAt = DateTime(2026, 11, 15, 10);
 
-Map<String, LatestValue> valuesAt(DateTime ts, Map<String, String> values) => {
-  for (final MapEntry(:key, :value) in values.entries) key: (ts: ts, value: value),
+Map<String, LatestValue> valuesAt(DateTime timestamp, Map<String, String> values) => {
+  for (final MapEntry(:key, :value) in values.entries) key: (timestamp: timestamp, value: value),
 };
 
 EntityData rack(String id, {String tag = 'AA11', String name = 'A-01'}) => EntityData(
@@ -172,7 +172,7 @@ void main() {
       await summaries.moveNext();
       final summary = summaries.current.single;
       expect(summary.status, RackStatus.alarm);
-      expect(summary.latest, (ts: later, tilt: 9.5, vibrationRms: 0.02));
+      expect(summary.latest, (timestamp: later, tilt: 9.5, vibrationRms: 0.02));
       expect(summary.rack.nodeId, 'node-1');
 
       await summaries.cancel();

@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:rack_monitoring/core/config/env.dart';
+import 'package:rack_monitoring/core/config/environment.dart';
 import 'package:rack_monitoring/core/network/auth_interceptor.dart';
 import 'package:rack_monitoring/core/network/session_refresher.dart';
 import 'package:rack_monitoring/data/services/session_storage.dart';
@@ -8,7 +8,7 @@ import 'package:rack_monitoring/data/services/session_storage.dart';
 final thingsboardClientProvider = Provider<Dio>((ref) {
   final client = Dio(
     BaseOptions(
-      baseUrl: Env.apiUrl,
+      baseUrl: Environment.apiUrl,
       connectTimeout: const Duration(seconds: 10),
       receiveTimeout: const Duration(seconds: 15),
     ),

@@ -35,7 +35,6 @@ class NodeControlRepository {
   Future<void> assignRack(String nodeId) => _send(nodeId, 'assignRack');
 
   Future<void> _send(String nodeId, String method, [Object? params = const <String, dynamic>{}]) async {
-    final reply = await _deviceApi.sendCommand(nodeId, method, params);
-    if (reply is Map && reply['ok'] == false) throw NodeCommandRejected('${reply['error'] ?? 'rejected'}');
+    throwIfRejected(await _deviceApi.sendCommand(nodeId, method, params));
   }
 }

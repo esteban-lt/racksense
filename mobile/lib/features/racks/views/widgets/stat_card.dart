@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:rack_monitoring/core/theme/app_theme.dart';
 
 class StatCard extends StatelessWidget {
   const StatCard({super.key, required this.label, required this.value, this.detail});
@@ -10,7 +11,7 @@ class StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final muted = theme.mutedBodySmall;
 
     return Card.outlined(
       child: Padding(

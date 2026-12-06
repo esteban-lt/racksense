@@ -28,12 +28,12 @@ class NodeControlViewModel extends AsyncNotifier<void> {
 
   NodeControlRepository get _repository => ref.read(nodeControlRepositoryProvider);
 
+  ServiceStateRepository get _serviceState => ref.read(serviceStateRepositoryProvider);
+
   @override
   void build() {}
 
   Future<String?> setBuzzer({required bool enabled}) => _run(() => _repository.setBuzzer(nodeId, enabled: enabled));
-
-  ServiceStateRepository get _serviceState => ref.read(serviceStateRepositoryProvider);
 
   // Tries BLE first, so it also works when the node has no Wi-Fi
   Future<String?> requestServiceState(ServiceState to, String reason) async {

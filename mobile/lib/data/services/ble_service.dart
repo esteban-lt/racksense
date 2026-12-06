@@ -69,7 +69,6 @@ class BleCommandUnconfirmed implements Exception {
   const BleCommandUnconfirmed();
 }
 
-// An open connection to one node
 class BleNodeLink {
   BleNodeLink(this._device, this._status, this._command);
 

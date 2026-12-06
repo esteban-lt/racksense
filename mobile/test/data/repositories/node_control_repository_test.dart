@@ -21,8 +21,8 @@ void main() {
   test('keeps the values that did not change between updates', () async {
     when(() => deviceApi.watchClientAttributes('node-1', NodeControl.attributeKeys)).thenAnswer(
       (_) => Stream.fromIterable([
-        {'service_state': (ts: at, value: 'damaged'), 'buzzer_enabled': (ts: at, value: 'true')},
-        {'buzzer_enabled': (ts: at, value: 'false')},
+        {'service_state': (timestamp: at, value: 'damaged'), 'buzzer_enabled': (timestamp: at, value: 'true')},
+        {'buzzer_enabled': (timestamp: at, value: 'false')},
       ]),
     );
 

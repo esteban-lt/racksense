@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rack_monitoring/core/router/app_router.dart';
+import 'package:rack_monitoring/core/theme/app_theme.dart';
 import 'package:rack_monitoring/core/utils/date_format.dart';
 import 'package:rack_monitoring/data/models/rack_status.dart';
 import 'package:rack_monitoring/data/models/rack_summary.dart';
@@ -71,7 +72,7 @@ class _RackDetail extends ConsumerWidget {
             Text(rack.name),
             Text(
               [rack.location, ?rack.nodeName].where((text) => text.isNotEmpty).join(' · '),
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.mutedBodySmall,
             ),
           ],
         ),
@@ -105,7 +106,7 @@ class _RackDetail extends ConsumerWidget {
                 StatCard(
                   label: 'Último impacto',
                   value: lastImpact == null ? 'Sin registros' : '${lastImpact.impactG.toStringAsFixed(2)} g',
-                  detail: lastImpact == null ? null : formatDateTime(lastImpact.ts),
+                  detail: lastImpact == null ? null : formatDateTime(lastImpact.timestamp),
                 ),
                 NodeControlCard(nodeId: nodeId, isOffline: status == RackStatus.offline),
                 TiltChartCard(nodeId: nodeId, thresholds: thresholds),
@@ -114,7 +115,7 @@ class _RackDetail extends ConsumerWidget {
                     child: ListTile(
                       title: const Text('Umbrales'),
                       subtitle: Text(
-                        'Advertencia ${thresholds.tiltWarnDeg}° · Alarma ${thresholds.tiltAlarmDeg}° · '
+                        'Advertencia ${thresholds.tiltWarningDegrees}° · Alarma ${thresholds.tiltAlarmDegrees}° · '
                         'Impacto ${thresholds.impactG} g\nSe editan desde la app web.',
                       ),
                     ),
@@ -126,7 +127,7 @@ class _RackDetail extends ConsumerWidget {
           ? null
           : SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: Row(
                   spacing: 8,
                   children: [

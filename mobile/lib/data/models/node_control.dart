@@ -84,12 +84,12 @@ class NodeControl {
     return NodeControl(
       buzzerEnabled: attributes['buzzer_enabled']?.value != 'false',
       serviceState: ServiceState.parse(attributes['service_state']?.value),
-      serviceRequest: request == null ? null : ServiceRequest.parse(request.value, request.ts),
+      serviceRequest: request == null ? null : ServiceRequest.parse(request.value, request.timestamp),
       assignStatus: AssignStatus.values.firstWhere(
         (status) => status.name == assign?.value,
         orElse: () => AssignStatus.idle,
       ),
-      assignUpdatedAt: assign?.ts,
+      assignUpdatedAt: assign?.timestamp,
       mac: switch (attributes['mac']?.value) {
         final mac? when mac.isNotEmpty => mac,
         _ => null,

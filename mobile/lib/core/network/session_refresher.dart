@@ -1,11 +1,11 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:rack_monitoring/core/config/env.dart';
+import 'package:rack_monitoring/core/config/environment.dart';
 import 'package:rack_monitoring/data/models/session_tokens.dart';
 import 'package:rack_monitoring/data/services/session_storage.dart';
 
 final sessionRefresherProvider = Provider<SessionRefresher>((ref) {
-  final client = Dio(BaseOptions(baseUrl: Env.apiUrl, connectTimeout: const Duration(seconds: 10)));
+  final client = Dio(BaseOptions(baseUrl: Environment.apiUrl, connectTimeout: const Duration(seconds: 10)));
   ref.onDispose(client.close);
 
   return SessionRefresher(ref.watch(sessionStorageProvider), client);
