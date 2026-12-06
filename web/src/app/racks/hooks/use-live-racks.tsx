@@ -4,6 +4,7 @@ import type { RackSummary } from '@/interfaces/rack-summary';
 import type { EntityData } from '@/services/api/interfaces/get-entities-query-response';
 import { applyLiveValuesAction, mergeLatestValues, RACK_LINK_QUERIES, rackTagChanged } from '../actions/apply-live-values-action';
 import { rackSocket } from '../api/rack-socket';
+import { onStaleCheck } from '@/lib/stale-check';
 
 export const useLiveRacks = (queryKey: QueryKey, nodeIds: string[]) => {
   const queryClient = useQueryClient();
@@ -20,7 +21,20 @@ export const useLiveRacks = (queryKey: QueryKey, nodeIds: string[]) => {
       return latest ? applyLiveValuesAction(summary, latest) : summary;
     };
 
-    return rackSocket.subscribeToNodes(nodeIdsKey.split(','), (nodes) => {
+    const updateCache = (update: (summary: RackSummary) => RackSummary) =>
+      queryClient.setQueryData<RackSummary | RackSummary[]>(JSON.parse(queryHash), (cached) =>
+        Array.isArray(cached) ? cached.map(update) : cached && update(cached),
+      );
+
+    // A node that stops publishing sends nothing, so its status is checked again on a timer
+    const stopStaleCheck = onStaleCheck(() =>
+      updateCache((summary) => {
+        const next = applyLiveValues(summary);
+        return next.status === summary.status ? summary : next;
+      }),
+    );
+
+    const unsubscribe = rackSocket.subscribeToNodes(nodeIdsKey.split(','), (nodes) => {
       let rackLinksChanged = false;
 
       nodes.forEach(({ entityId, latest }) => {
@@ -35,9 +49,12 @@ export const useLiveRacks = (queryKey: QueryKey, nodeIds: string[]) => {
         return;
       }
 
-      queryClient.setQueryData<RackSummary | RackSummary[]>(JSON.parse(queryHash), (cached) =>
-        Array.isArray(cached) ? cached.map(applyLiveValues) : cached && applyLiveValues(cached),
-      );
+      updateCache(applyLiveValues);
     });
+
+    return () => {
+      stopStaleCheck();
+      unsubscribe();
+    };
   }, [queryClient, queryHash, nodeIdsKey]);
 }

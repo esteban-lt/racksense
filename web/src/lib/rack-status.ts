@@ -26,8 +26,18 @@ export const countByStatus = (summaries: RackSummary[], status: RackStatus) =>
 
 const VALID_STATUSES: RackStatus[] = ['ok', 'warning', 'alarm', 'offline'];
 
-export const resolveRackStatus = (rawStatus: string | undefined, isActive: boolean): RackStatus => {
-  if (!isActive) return 'offline';
+// The node publishes its status every 5 s; ThingsBoard's "active" flag takes much longer to drop
+export const STALE_AFTER_MS = 20_000;
+
+export const isStale = (ts: number | undefined, now: number) => ts !== undefined && now - ts > STALE_AFTER_MS;
+
+export const resolveRackStatus = (
+  rawStatus: string | undefined,
+  isActive: boolean,
+  statusTs?: number,
+  now = Date.now(),
+): RackStatus => {
+  if (!isActive || isStale(statusTs, now)) return 'offline';
   if (VALID_STATUSES.includes(rawStatus as RackStatus)) return rawStatus as RackStatus;
   return 'offline';
 }

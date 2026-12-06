@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RackStatus, RackSummary } from '@/interfaces/rack-summary';
-import { countByStatus, resolveRackStatus } from '@/lib/rack-status';
+import { countByStatus, resolveRackStatus, STALE_AFTER_MS } from '@/lib/rack-status';
 
 const summary = (status: RackStatus): RackSummary => ({ rack: { id: status, name: status, location: '' }, status });
 
@@ -18,6 +18,11 @@ describe('resolveRackStatus', () => {
   it('falls back to offline for missing or unknown statuses', () => {
     expect(resolveRackStatus(undefined, true)).toBe('offline');
     expect(resolveRackStatus('calibrating', true)).toBe('offline');
+  });
+
+  it('is offline when the last status is older than the stale limit', () => {
+    expect(resolveRackStatus('ok', true, 1000, 1000 + STALE_AFTER_MS)).toBe('ok');
+    expect(resolveRackStatus('ok', true, 1000, 1001 + STALE_AFTER_MS)).toBe('offline');
   });
 });
 

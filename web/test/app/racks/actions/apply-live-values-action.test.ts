@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyLiveValuesAction, mergeLatestValues, rackTagChanged } from '@/app/racks/actions/apply-live-values-action';
 import type { RackSummary } from '@/interfaces/rack-summary';
+import { STALE_AFTER_MS } from '@/lib/rack-status';
 
 const value = (v: string | number, ts = 1000) => ({ ts, value: String(v) });
 
@@ -41,7 +42,7 @@ describe('applyLiveValuesAction', () => {
     const result = applyLiveValuesAction(summary, {
       TIME_SERIES: { status: value('warning', 2000), tilt: value(6.5), tilt_x: value(-2) },
       ATTRIBUTE: { active: value('true') },
-    });
+    }, 3000);
 
     expect(result.status).toBe('warning');
     expect(result.latest).toMatchObject({ ts: 2000, tilt: 6.5, tiltX: -2, status: 'warning' });
@@ -62,8 +63,15 @@ describe('applyLiveValuesAction', () => {
     const result = applyLiveValuesAction(summary, {
       TIME_SERIES: { status: value('alarm'), impact_g: value(3.2, 3000) },
       ATTRIBUTE: { active: value('true') },
-    });
+    }, 3000);
 
     expect(result.lastImpact).toEqual({ ts: 3000, impactG: 3.2 });
+  });
+
+  it('marks the rack offline when the node stops publishing, even if ThingsBoard still sees it active', () => {
+    const latest = { TIME_SERIES: { status: value('ok', 1000) }, ATTRIBUTE: { active: value('true') } };
+
+    expect(applyLiveValuesAction(summary, latest, 1000 + STALE_AFTER_MS).status).toBe('ok');
+    expect(applyLiveValuesAction(summary, latest, 1001 + STALE_AFTER_MS).status).toBe('offline');
   });
 });
