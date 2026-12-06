@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PageHeader } from '@/components/page-header';
+import { DevicesHeader } from './components/devices-header';
 import { Filters } from './components/filters';
 import { columns } from './components/data-table/columns';
 import { DataTable } from '@/components/data-table/data-table';
@@ -16,7 +16,7 @@ const Index = () => {
 
   return (
     <>
-      <PageHeader title="Dispositivos" description="Nodos ESP32 registrados en ThingsBoard y su conexión." />
+      <DevicesHeader />
       {isLoading && <DevicesSkeleton />}
       {isError && <p>No se pudieron cargar los dispositivos.</p>}
       {!isLoading && !isError && (
