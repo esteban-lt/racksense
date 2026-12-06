@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createRackSchema, normalizeRfidUid } from '@/app/racks/schemas/rack-schema';
+import { createRackSchema } from '@/app/racks/schemas/rack-schema';
+import { normalizeRfidUid } from '@/lib/rfid-uid';
 import type { RackSummary } from '@/interfaces/rack-summary';
 
 const existing: RackSummary[] = [

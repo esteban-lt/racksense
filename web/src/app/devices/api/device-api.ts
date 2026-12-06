@@ -44,8 +44,14 @@ export const deviceApi = {
     return data;
   },
 
-  saveSharedAttributes: async (deviceId: string, attributes: Record<string, number>): Promise<void> => {
+  // Shared attributes are sent to the node over MQTT
+  saveSharedAttributes: async (deviceId: string, attributes: Record<string, unknown>): Promise<void> => {
     await thingsboardClient.post(`/api/plugins/telemetry/DEVICE/${deviceId}/attributes/SHARED_SCOPE`, attributes);
+  },
+
+  // Server attributes stay in ThingsBoard; the node never receives them
+  saveServerAttributes: async (deviceId: string, attributes: Record<string, unknown>): Promise<void> => {
+    await thingsboardClient.post(`/api/plugins/telemetry/DEVICE/${deviceId}/attributes/SERVER_SCOPE`, attributes);
   },
 
   sendRpc: async (deviceId: string, method: string, params: unknown = {}, timeout: number = 8_000): Promise<unknown> => {

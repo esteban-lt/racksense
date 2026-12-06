@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rack_monitoring/data/models/node_summary.dart';
 import 'package:rack_monitoring/data/models/rack.dart';
@@ -7,16 +9,35 @@ import 'package:rack_monitoring/data/models/thresholds.dart';
 import 'package:rack_monitoring/data/services/device_api.dart';
 import 'package:rack_monitoring/data/services/entity_data.dart';
 import 'package:rack_monitoring/data/services/rack_api.dart';
+import 'package:rack_monitoring/data/services/thingsboard_socket.dart';
 
-final rackRepositoryProvider = Provider<RackRepository>(
-  (ref) => RackRepository(ref.watch(rackApiProvider), ref.watch(deviceApiProvider)),
-);
+final rackRepositoryProvider = Provider<RackRepository>((ref) {
+  final socket = ref.watch(thingsboardSocketProvider);
+  return RackRepository(
+    ref.watch(rackApiProvider),
+    ref.watch(deviceApiProvider),
+    // Without the socket, old values say nothing about the nodes
+    staleChecks: () => Stream<void>.periodic(staleCheckInterval).where((_) => !socket.isReconnecting.value),
+  );
+});
+
+const staleCheckInterval = Duration(seconds: 5);
 
 class RackRepository {
-  const RackRepository(this._rackApi, this._deviceApi);
+  const RackRepository(
+    this._rackApi,
+    this._deviceApi, {
+    Stream<void> Function()? staleChecks,
+    DateTime Function()? clock,
+  }) : _staleChecks = staleChecks ?? Stream<void>.empty,
+       _clock = clock ?? DateTime.now;
 
   final RackApi _rackApi;
   final DeviceApi _deviceApi;
+
+  // A node that stops publishing sends nothing, so the nodes are checked again on these ticks
+  final Stream<void> Function() _staleChecks;
+  final DateTime Function() _clock;
 
   // Emits every rack with its node values, and again on each live change
   Stream<List<RackSummary>> watchRackSummaries() => _watchRacksAndNodes(buildRackSummaries);
@@ -24,14 +45,26 @@ class RackRepository {
   // Emits every node with its assigned rack, and again on each live change
   Stream<List<NodeSummary>> watchNodeSummaries() => _watchRacksAndNodes(buildNodeSummaries);
 
-  Stream<T> _watchRacksAndNodes<T>(T Function(List<EntityData> racks, Iterable<EntityData> nodes) build) async* {
+  Stream<T> _watchRacksAndNodes<T>(
+    T Function(List<EntityData> racks, Iterable<EntityData> nodes, {DateTime? now}) build,
+  ) async* {
     while (true) {
       final (racks, nodes) = await (_rackApi.getRacks(), _deviceApi.getNodes()).wait;
       final nodeById = {for (final node in nodes) node.id: node};
-      yield build(racks, nodes);
+      var staleIds = _staleNodeIds(nodeById.values);
+      yield build(racks, nodes, now: _clock());
 
       var hasNewLinks = false;
-      await for (final changes in _deviceApi.watchNodes()) {
+      await for (final changes in _changesAndStaleChecks()) {
+        // A tick: only rebuild when a node went stale since the last time
+        if (changes == null) {
+          final nextStaleIds = _staleNodeIds(nodeById.values);
+          if (nextStaleIds.length == staleIds.length && nextStaleIds.containsAll(staleIds)) continue;
+          staleIds = nextStaleIds;
+          yield build(racks, nodeById.values, now: _clock());
+          continue;
+        }
+
         for (final change in changes) {
           final previous = nodeById[change.id];
           final merged = mergeNodeValues(previous, change);
@@ -41,11 +74,43 @@ class RackRepository {
 
         // A node moved to another rack: load everything again
         if (hasNewLinks) break;
-        yield build(racks, nodeById.values);
+        staleIds = _staleNodeIds(nodeById.values);
+        yield build(racks, nodeById.values, now: _clock());
       }
 
       if (!hasNewLinks) return;
     }
+  }
+
+  Set<String> _staleNodeIds(Iterable<EntityData> nodes) {
+    final now = _clock();
+    return {
+      for (final node in nodes)
+        if (isStale(_statusAt(node), now)) node.id,
+    };
+  }
+
+  // Live changes, with a null in between on every stale check
+  Stream<List<EntityData>?> _changesAndStaleChecks() {
+    StreamSubscription<List<EntityData>>? changes;
+    StreamSubscription<void>? checks;
+    late final StreamController<List<EntityData>?> controller;
+
+    controller = StreamController(
+      onListen: () {
+        changes = _deviceApi.watchNodes().listen(
+          controller.add,
+          onError: controller.addError,
+          onDone: controller.close,
+        );
+        checks = _staleChecks().listen((_) => controller.add(null));
+      },
+      onCancel: () async {
+        await checks?.cancel();
+        await changes?.cancel();
+      },
+    );
+    return controller.stream;
   }
 
   Future<Thresholds> getThresholds(String nodeId) async =>
@@ -93,23 +158,25 @@ String? _tagOfRack(EntityData rack) => rack.valueOf('SERVER_ATTRIBUTE', 'rfid_ui
 String _nameOfRack(EntityData rack) =>
     rack.valueOf('SERVER_ATTRIBUTE', 'rack_name') ?? rack.valueOf('ENTITY_FIELD', 'name') ?? '';
 
-List<RackSummary> buildRackSummaries(Iterable<EntityData> racks, Iterable<EntityData> nodes) {
+DateTime? _statusAt(EntityData node) => node.latest['TIME_SERIES']?['status']?.ts;
+
+List<RackSummary> buildRackSummaries(Iterable<EntityData> racks, Iterable<EntityData> nodes, {DateTime? now}) {
   final nodeByTag = _nodeByTag(nodes);
-  return [for (final rack in racks) _toRackSummary(rack, nodeByTag[_tagOfRack(rack)])];
+  return [for (final rack in racks) _toRackSummary(rack, nodeByTag[_tagOfRack(rack)], now ?? DateTime.now())];
 }
 
-List<NodeSummary> buildNodeSummaries(Iterable<EntityData> racks, Iterable<EntityData> nodes) {
+List<NodeSummary> buildNodeSummaries(Iterable<EntityData> racks, Iterable<EntityData> nodes, {DateTime? now}) {
   final nodeByTag = _nodeByTag(nodes);
   final rackByNodeId = {
     for (final rack in racks)
       if (nodeByTag[_tagOfRack(rack)] case final node?) node.id: rack,
   };
 
-  return [for (final node in nodes) _toNodeSummary(node, rackByNodeId[node.id])];
+  return [for (final node in nodes) _toNodeSummary(node, rackByNodeId[node.id], now ?? DateTime.now())];
 }
 
-NodeSummary _toNodeSummary(EntityData node, EntityData? rack) {
-  final isOnline = node.valueOf('ATTRIBUTE', 'active') == 'true';
+NodeSummary _toNodeSummary(EntityData node, EntityData? rack, DateTime now) {
+  final isOnline = node.valueOf('ATTRIBUTE', 'active') == 'true' && !isStale(_statusAt(node), now);
   final lastActivity = int.tryParse(node.valueOf('ATTRIBUTE', 'lastActivityTime') ?? '');
   final signal = node.valueOf('TIME_SERIES', 'rssi');
 
@@ -133,10 +200,15 @@ NodeSummary _toNodeSummary(EntityData node, EntityData? rack) {
 
 DateTime _rackTagReadAt(EntityData node) => node.latest['ATTRIBUTE']!['rack_uid']!.ts;
 
-RackSummary _toRackSummary(EntityData rack, EntityData? node) {
+RackSummary _toRackSummary(EntityData rack, EntityData? node, DateTime now) {
   final telemetry = node?.latest['TIME_SERIES'] ?? {};
   final reported = node?.valueOf('TIME_SERIES', 'status');
-  final status = RackStatus.resolve(reported, isActive: node?.valueOf('ATTRIBUTE', 'active') == 'true');
+  final status = RackStatus.resolve(
+    reported,
+    isActive: node?.valueOf('ATTRIBUTE', 'active') == 'true',
+    reportedAt: node == null ? null : _statusAt(node),
+    now: now,
+  );
   final impact = node?.valueOf('TIME_SERIES', 'impact_g');
 
   double valueOf(String key) => double.tryParse(telemetry[key]?.value ?? '') ?? 0;

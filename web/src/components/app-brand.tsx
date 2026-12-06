@@ -7,12 +7,12 @@ export function AppBrand() {
     <SidebarMenu>
       <SidebarMenuItem>
         <SidebarMenuButton size="lg" render={<Link to="/" />}>
-          <div className="flex size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
             <AppLogo className="size-5" />
           </div>
-          <div className="grid flex-1 leading-tight">
-            <span className="truncate font-medium">Monitoreo de racks</span>
-            <span className="truncate text-xs">Sistema IoT</span>
+          <div className="grid flex-1 leading-tight group-data-[collapsible=icon]:hidden">
+            <span className="truncate font-medium">RackSense</span>
+            <span className="truncate text-xs">Monitoreo de racks</span>
           </div>
         </SidebarMenuButton>
       </SidebarMenuItem>

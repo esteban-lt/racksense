@@ -2,11 +2,12 @@ import { createBrowserRouter } from 'react-router';
 
 import AppLayout from '@/layouts/app-layout';
 import DashboardPage from '@/app/dashboard';
-import { AlarmsSkeleton } from '@/app/alarms/components/skeletons/alarms-skeleton';
-import { DevicesSkeleton } from '@/app/devices/components/skeletons/devices-skeleton';
+import { AlarmsPageSkeleton } from '@/app/alarms/components/skeletons/alarms-page-skeleton';
+import { DevicesPageSkeleton } from '@/app/devices/components/skeletons/devices-page-skeleton';
+import { OperatorsPageSkeleton } from '@/app/operators/components/skeletons/operators-page-skeleton';
 import { RackCrumb } from '@/app/racks/[id]/components/rack-crumb';
 import { RackDetailSkeleton } from '@/app/racks/[id]/components/skeletons/rack-detail-skeleton';
-import { RacksSkeleton } from '@/app/racks/components/skeletons/racks-skeleton';
+import { RacksPageSkeleton } from '@/app/racks/components/skeletons/racks-page-skeleton';
 import { ErrorScreen } from '@/components/error-screen';
 import { lazy, Suspense } from 'react';
 
@@ -16,6 +17,7 @@ const RackDetailsPage = lazy(() => import('@/app/racks/[id]'));
 const RackModelPage = lazy(() => import('@/app/racks/[id]/model'));
 const DevicesPage = lazy(() => import('@/app/devices'));
 const AlarmsPage = lazy(() => import('@/app/alarms'));
+const OperatorsPage = lazy(() => import('@/app/operators'));
 
 export const router = createBrowserRouter([
   {
@@ -40,7 +42,7 @@ export const router = createBrowserRouter([
             children: [
               {
                 index: true,
-                element: <Suspense fallback={<RacksSkeleton />}><RacksPage /></Suspense>,
+                element: <Suspense fallback={<RacksPageSkeleton />}><RacksPage /></Suspense>,
               },
               {
                 path: ':id',
@@ -62,12 +64,17 @@ export const router = createBrowserRouter([
           {
             path: 'devices',
             handle: { crumb: 'Dispositivos' },
-            element: <Suspense fallback={<DevicesSkeleton />}><DevicesPage /></Suspense>,
+            element: <Suspense fallback={<DevicesPageSkeleton />}><DevicesPage /></Suspense>,
+          },
+          {
+            path: 'operators',
+            handle: { crumb: 'Operadores' },
+            element: <Suspense fallback={<OperatorsPageSkeleton />}><OperatorsPage /></Suspense>,
           },
           {
             path: 'alarms',
             handle: { crumb: 'Alarmas' },
-            element: <Suspense fallback={<AlarmsSkeleton />}><AlarmsPage /></Suspense>,
+            element: <Suspense fallback={<AlarmsPageSkeleton />}><AlarmsPage /></Suspense>,
           },
         ],
       },

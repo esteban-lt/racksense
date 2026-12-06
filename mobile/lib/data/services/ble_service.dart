@@ -65,6 +65,10 @@ class BleService {
   }
 }
 
+class BleCommandUnconfirmed implements Exception {
+  const BleCommandUnconfirmed();
+}
+
 // An open connection to one node
 class BleNodeLink {
   BleNodeLink(this._device, this._status, this._command);
@@ -82,7 +86,9 @@ class BleNodeLink {
 
   Future<BleJson> read() async => _decode(await _status.read()) ?? {};
 
-  // Writes a command and waits for the status that answers it (the node counts the commands in c)
+  // Writes a command and waits for the status that answers it (the node counts the commands in c).
+  // Throws BleCommandUnconfirmed when the write went through but no answer arrived: the node may
+  // have run it, so the caller must not send it again over another channel.
   Future<BleJson> send(Map<String, Object?> command) async {
     final before = _countOf(await read());
     final reply = statuses.firstWhere((status) => _countOf(status) > before).timeout(const Duration(seconds: 5));
@@ -93,7 +99,12 @@ class BleNodeLink {
       reply.ignore();
       rethrow;
     }
-    return reply;
+
+    try {
+      return await reply;
+    } on TimeoutException {
+      throw const BleCommandUnconfirmed();
+    }
   }
 
   Future<void> disconnect() => _device.disconnect();

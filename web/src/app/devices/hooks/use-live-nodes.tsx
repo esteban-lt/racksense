@@ -4,6 +4,7 @@ import { mergeLatestValues, RACK_LINK_QUERIES, rackTagChanged } from '@/app/rack
 import { rackSocket } from '@/app/racks/api/rack-socket';
 import type { NodeSummary } from '@/interfaces/node-summary';
 import type { EntityData } from '@/services/api/interfaces/get-entities-query-response';
+import { onStaleCheck } from '@/lib/stale-check';
 import { applyLiveNodeValuesAction } from '../actions/apply-live-node-values-action';
 
 export const useLiveNodes = (queryKey: QueryKey, nodeIds: string[]) => {
@@ -16,7 +17,23 @@ export const useLiveNodes = (queryKey: QueryKey, nodeIds: string[]) => {
 
     const latestByNodeId = new Map<string, EntityData['latest']>();
 
-    return rackSocket.subscribeToNodes(nodeIdsKey.split(','), (nodes) => {
+    const applyLiveValues = (summary: NodeSummary) => {
+      const latest = latestByNodeId.get(summary.node.id);
+      return latest ? applyLiveNodeValuesAction(summary, latest) : summary;
+    };
+
+    const updateCache = (update: (summary: NodeSummary) => NodeSummary) =>
+      queryClient.setQueryData<NodeSummary[]>(JSON.parse(queryHash), (cached) => cached?.map(update));
+
+    // A node that stops publishing sends nothing, so its connection is checked again on a timer
+    const stopStaleCheck = onStaleCheck(() =>
+      updateCache((summary) => {
+        const next = applyLiveValues(summary);
+        return next.node.isActive === summary.node.isActive ? summary : next;
+      }),
+    );
+
+    const unsubscribe = rackSocket.subscribeToNodes(nodeIdsKey.split(','), (nodes) => {
       let rackLinksChanged = false;
 
       nodes.forEach(({ entityId, latest }) => {
@@ -31,12 +48,12 @@ export const useLiveNodes = (queryKey: QueryKey, nodeIds: string[]) => {
         return;
       }
 
-      queryClient.setQueryData<NodeSummary[]>(JSON.parse(queryHash), (cached) =>
-        cached?.map((summary) => {
-          const latest = latestByNodeId.get(summary.node.id);
-          return latest ? applyLiveNodeValuesAction(summary, latest) : summary;
-        }),
-      );
+      updateCache(applyLiveValues);
     });
+
+    return () => {
+      stopStaleCheck();
+      unsubscribe();
+    };
   }, [queryClient, queryHash, nodeIdsKey]);
 }

@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import type { RowSelectionState } from '@tanstack/react-table';
-import { PageHeader } from '@/components/page-header';
+import { AlarmsHeader } from './components/alarms-header';
 import { useRacks } from '../racks/hooks/use-racks';
+import { ExportAlarmsButton } from './components/export-alarms-button';
 import { Filters } from './components/filters';
 import { AlarmsSkeleton } from './components/skeletons/alarms-skeleton';
 import { columns, selectColumn } from './components/data-table/columns';
 import { DataTable } from '@/components/data-table/data-table';
 import { SelectionBar } from './components/selection-bar';
-import { TablePagination } from './components/table-pagination';
+import { TablePagination } from '@/components/data-table/table-pagination';
 import { useAlarms } from './hooks/use-alarms';
 import type { AlarmFilters } from './interfaces/alarm-filters';
 
@@ -39,7 +40,9 @@ const Index = () => {
 
   return (
     <>
-      <PageHeader title="Alarmas" description="Historial de alarmas generadas por los racks." />
+      <AlarmsHeader>
+        <ExportAlarmsButton filters={filters} />
+      </AlarmsHeader>
       {isLoading && <AlarmsSkeleton />}
       {!isLoading && (isError || !data) && <p>No se pudieron cargar las alarmas.</p>}
       {data && (

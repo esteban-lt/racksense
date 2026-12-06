@@ -49,6 +49,8 @@ El MPU6050 se lee cada 20 ms en el rango de ±4 g.
 - **Impactos:** cuando la aceleración sin filtrar supera `impact_g`, el nodo envía un evento de impacto de inmediato (como máximo uno cada 2 s).
 - **Temperatura y humedad:** DHT11, leído cada 2 s.
 
+Si no se puede leer el MPU6050, el nodo lo indica en el monitor serial (como máximo cada 5 s) y sigue funcionando: publica los últimos valores, el DHT11 y la señal, y atiende RFID, RPC y BLE.
+
 La telemetría se envía cada 5 segundos y, además, en cuanto cambia el estado.
 
 ### Calibración
@@ -57,7 +59,7 @@ La calibración promedia la aceleración durante 2 segundos y guarda la direcci�
 
 ### Umbrales y credenciales
 
-Los umbrales y la lista de credenciales de operador (`operator_uids`) son shared attributes de ThingsBoard. El nodo los pide al conectarse, recibe cada cambio en vivo y los guarda en flash. Los umbrales fuera de rango se ignoran.
+Los umbrales y la lista de credenciales de operador (`operator_uids`, que se administra desde la app web) son shared attributes de ThingsBoard. El nodo los pide al conectarse, recibe cada cambio en vivo y los guarda en flash. Los umbrales fuera de rango se ignoran.
 
 ### Tarjetas RFID
 

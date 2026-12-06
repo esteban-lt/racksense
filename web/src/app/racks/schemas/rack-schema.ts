@@ -1,9 +1,6 @@
 import * as z from 'zod';
 import type { RackSummary } from '@/interfaces/rack-summary';
-
-const RFID_UID_PATTERN = /^([0-9A-F]{8}|[0-9A-F]{14}|[0-9A-F]{20})$/;
-
-export const normalizeRfidUid = (value: string) => value.toUpperCase().replace(/[^0-9A-F]/g, '');
+import { RFID_UID_PATTERN } from '@/lib/rfid-uid';
 
 export const createRackSchema = (racks: RackSummary[], rackId?: string) => {
   const otherRacks = racks.filter(({ rack }) => rack.id !== rackId).map(({ rack }) => rack);

@@ -12,7 +12,8 @@ final serviceStateRepositoryProvider = Provider<ServiceStateRepository>((ref) {
   return repository;
 });
 
-enum CommandChannel { ble, wifi }
+// bleUnconfirmed: written over BLE, but the node's answer never arrived
+enum CommandChannel { ble, bleUnconfirmed, wifi }
 
 typedef _BleUpdate = ({String nodeId, BleNodeStatus? status});
 
@@ -60,6 +61,8 @@ class ServiceStateRepository {
         return CommandChannel.ble;
       } on NodeCommandRejected {
         rethrow;
+      } on BleCommandUnconfirmed {
+        return CommandChannel.bleUnconfirmed; // sending it again over Wi-Fi could repeat it
       } on Exception {
         await disconnect(nodeId); // the link broke: try Wi-Fi
       }

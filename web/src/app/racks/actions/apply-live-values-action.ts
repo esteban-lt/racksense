@@ -1,6 +1,7 @@
 import { toTelemetrySample } from '@/app/devices/actions/get-latest-telemetry-sample-action';
 import type { RackSummary } from '@/interfaces/rack-summary';
 import { resolveRackStatus } from '@/lib/rack-status';
+import { parseRackService } from '@/lib/service-state';
 import type { EntityData } from '@/services/api/interfaces/get-entities-query-response';
 
 type LatestValues = EntityData['latest'];
@@ -18,15 +19,24 @@ export const rackTagChanged = (previous: LatestValues | undefined, next: LatestV
   return previousTag !== undefined && previousTag !== next.ATTRIBUTE?.rack_uid?.value;
 };
 
-export const applyLiveValuesAction = (summary: RackSummary, latest: LatestValues): RackSummary => {
+export const applyLiveValuesAction = (summary: RackSummary, latest: LatestValues, now = Date.now()): RackSummary => {
   const timeSeries = latest.TIME_SERIES ?? {};
-  const status = resolveRackStatus(timeSeries.status?.value, latest.ATTRIBUTE?.active?.value === 'true');
+  const status = resolveRackStatus(
+    timeSeries.status?.value,
+    latest.ATTRIBUTE?.active?.value === 'true',
+    timeSeries.status?.ts,
+    now,
+  );
   const impact = timeSeries.impact_g;
   const telemetry = Object.fromEntries(Object.entries(timeSeries).map(([key, value]) => [key, [value]]));
+
+  const attributes = latest.ATTRIBUTE ?? {};
+  const service = parseRackService(attributes.service_state, attributes.service_request) ?? summary.service;
 
   return {
     ...summary,
     status,
+    service,
     latest: status === 'offline' ? undefined : toTelemetrySample(telemetry),
     lastImpact: impact?.ts ? { ts: impact.ts, impactG: Number(impact.value) } : summary.lastImpact,
   };

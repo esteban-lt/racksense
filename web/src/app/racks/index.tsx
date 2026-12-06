@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { PageHeader } from '@/components/page-header';
+import { RacksHeader } from './components/racks-header';
 import { Button } from '@/components/ui/button';
 import { Filters, type StatusFilter } from './components/filters';
 import { columns } from './components/data-table/columns';
@@ -20,9 +20,9 @@ const Index = () => {
 
   return (
     <>
-      <PageHeader title="Racks" description="Racks registrados, su ubicación y el nodo que los monitorea.">
+      <RacksHeader>
         <RackFormDialog trigger={<Button>Nuevo rack</Button>} />
-      </PageHeader>
+      </RacksHeader>
       {isLoading && <RacksSkeleton />}
       {isError && <p>No se pudieron cargar los racks.</p>}
       {!isLoading && !isError && (
