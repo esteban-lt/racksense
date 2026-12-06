@@ -1,3 +1,4 @@
+import type { RackService } from '@/interfaces/rack-summary';
 import type { AssignStatus, ServiceRequest, ServiceRequestStatus, ServiceState } from '@/interfaces/node-control';
 
 // Keep in sync with SERVICE_REQUEST_MS and ASSIGN_WINDOW_MS in esp32/firmware/firmware.ino
@@ -20,6 +21,16 @@ export const serviceStateBadgeVariants = {
   damaged: 'danger',
   maintenance: 'secondary',
 } as const;
+
+// Where a change was requested from
+export const channelLabels: Record<string, string> = {
+  web: 'Web',
+  mobile: 'App móvil',
+  ble: 'Bluetooth',
+  thingsboard: 'ThingsBoard',
+};
+
+export const channelLabel = (channel: string | undefined) => (channel ? channelLabels[channel] ?? channel : '');
 
 const REQUEST_STATUSES: ServiceRequestStatus[] = ['waiting', 'applied', 'expired', 'cancelled'];
 const ASSIGN_STATUSES: AssignStatus[] = ['idle', 'waiting', 'done', 'expired'];
@@ -54,6 +65,14 @@ export const parseServiceRequest = (value: unknown, updatedAt: number): ServiceR
     updatedAt,
   };
 };
+
+export const parseRackService = (
+  state: { value: unknown } | undefined,
+  request: { value: unknown; ts: number } | undefined,
+): RackService | undefined =>
+  state || request
+    ? { state: parseServiceState(state?.value), request: request && parseServiceRequest(request.value, request.ts) }
+    : undefined;
 
 export const secondsLeft = (startedAt: number, windowSeconds: number, now: number) =>
   Math.max(0, Math.ceil((startedAt + windowSeconds * 1000 - now) / 1000));

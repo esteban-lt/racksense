@@ -1,3 +1,4 @@
+import type { ServiceRequest, ServiceState } from './node-control';
 import type { Rack } from './rack';
 import type { ImpactEvent } from './impact-event';
 import type { Thresholds } from './thresholds';
@@ -11,4 +12,10 @@ export interface RackSummary {
   latest?: TelemetrySample;
   lastImpact?: ImpactEvent;
   thresholds?: Thresholds;
+  service?: RackService;
+}
+
+export interface RackService {
+  state: ServiceState;
+  request?: ServiceRequest;
 }
