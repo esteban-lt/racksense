@@ -30,7 +30,7 @@ export const Rack3DCard = ({ summary, alarmDeg }: Props) => {
   const factor = highlightFactor(alarmDeg);
 
   return (
-    <Card className="h-full">
+    <Card>
       <CardHeader>
         <CardTitle>Vista 3D del rack</CardTitle>
         <CardDescription>Arrastra para rotar</CardDescription>

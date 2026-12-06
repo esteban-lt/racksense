@@ -11,7 +11,7 @@ export interface ExportColumn<T> {
 const DATE_FORMAT = 'dd/mm/yyyy hh:mm:ss';
 
 // Excel has no time zones and the library writes dates as UTC, so the local time is shifted to keep it
-export const toExcelDate = (ts: number) => new Date(ts - new Date(ts).getTimezoneOffset() * 60_000);
+export const toExcelDate = (timestamp: number) => new Date(timestamp - new Date(timestamp).getTimezoneOffset() * 60_000);
 
 export const buildSheetData = <T>(rows: T[], columns: ExportColumn<T>[]): Row[] => [
   columns.map(({ header }) => ({ value: header, fontWeight: 'bold' as const })),

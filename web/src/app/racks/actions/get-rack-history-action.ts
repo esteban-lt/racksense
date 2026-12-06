@@ -14,7 +14,7 @@ const TELEMETRY_FIELDS = {
   tilt: 'tilt',
   tilt_x: 'tiltX',
   tilt_y: 'tiltY',
-  vib_rms: 'vibRms',
+  vib_rms: 'vibrationRms',
 } as const;
 
 const round = (value: string) => Math.round(Number(value) * 100) / 100;
@@ -32,14 +32,14 @@ export const getRackHistoryAction = async (nodeId: string, range: HistoryRange):
   const points = new Map<number, TelemetryPoint>();
   Object.entries(TELEMETRY_FIELDS).forEach(([key, field]) => {
     telemetry[key]?.forEach(({ ts, value }) => {
-      points.set(ts, { ...points.get(ts), ts, [field]: round(value) });
+      points.set(ts, { ...points.get(ts), timestamp: ts, [field]: round(value) });
     });
   });
 
   return {
-    telemetry: [...points.values()].sort((a, b) => a.ts - b.ts),
+    telemetry: [...points.values()].sort((a, b) => a.timestamp - b.timestamp),
     impacts: (impacts.impact_g ?? [])
-      .map(({ ts, value }) => ({ ts, impactG: round(value) }))
-      .sort((a, b) => a.ts - b.ts),
+      .map(({ ts, value }) => ({ timestamp: ts, impactG: round(value) }))
+      .sort((a, b) => a.timestamp - b.timestamp),
   };
 }

@@ -1,17 +1,12 @@
-import { useQuery } from '@tanstack/react-query'
-import { getNodeControlAction } from '../actions/get-node-control-action';
+import { useQuery } from '@tanstack/react-query';
+import { getNodeControlAction, isCalibrationInProgress } from '../actions/get-node-control-action';
 
 export const useNodeControl = (nodeId: string | undefined) => {
-  const query = useQuery({
+  return useQuery({
     queryKey: ['node-control', nodeId],
     queryFn: () => getNodeControlAction(nodeId!),
     enabled: !!nodeId,
     staleTime: 1000 * 30,
-    refetchInterval: (query) => {
-      const status = query.state.data?.calibrationStatus;
-      return status === 'scheduled' || status === 'running' ? 1500 : false;
-    },
+    refetchInterval: (query) => (isCalibrationInProgress(query.state.data?.calibrationStatus) ? 1500 : false),
   });
-
-  return query;
 }

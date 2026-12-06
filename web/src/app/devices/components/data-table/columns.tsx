@@ -31,8 +31,8 @@ export const columns = columnHelper.columns([
     header: 'Señal WiFi',
     cell: (info) => (info.getValue() === undefined ? 'sin señal' : `${info.getValue()} dBm`),
   }),
-  columnHelper.accessor((row) => row.latest?.ts ?? row.node.lastActivityTs, {
-    id: 'lastActivityTs',
+  columnHelper.accessor((row) => row.latest?.timestamp ?? row.node.lastActivityAt, {
+    id: 'lastActivityAt',
     header: 'Último dato',
     cell: (info) => (info.getValue() ? formatDate(info.getValue()!) : '—'),
   }),

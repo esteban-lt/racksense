@@ -8,7 +8,7 @@ import { floorLift, toModelTilt } from '../../lib/rack-tilt';
 import type { RackModelConfig } from '../../schemas/rack-model-schema';
 
 export interface RackImpact {
-  ts: number;
+  timestamp: number;
   impactG: number;
   direction?: [x: number, z: number];
 }
@@ -27,14 +27,15 @@ const statusColors: Record<Exclude<RackStatus, 'ok'>, string> = {
   offline: '#6b7280',
 };
 
-const hsl = { h: 0, s: 0, l: 0 };
+// Reused to read colors without allocating
+const scratchHsl = { h: 0, s: 0, l: 0 };
 
 export const RackModel = ({ config, tiltX, tiltY, status, impact }: Props) => {
   const invalidate = useThree((state) => state.invalidate);
   const liftRef = useRef<Group>(null);
   const tiltRef = useRef<Group>(null);
   const swayRef = useRef<Group>(null);
-  const lastImpactTs = useRef(impact?.ts);
+  const lastImpactTimestamp = useRef(impact?.timestamp);
   const motion = useMemo(() => createRackMotion(), []);
 
   // Colors are applied without rebuilding; everything else changes the geometry
@@ -56,8 +57,8 @@ export const RackModel = ({ config, tiltX, tiltY, status, impact }: Props) => {
       material.color.set(palette[name]);
 
       if (status === 'offline') {
-        material.color.getHSL(hsl);
-        material.color.setHSL(hsl.h, hsl.s * 0.15, hsl.l);
+        material.color.getHSL(scratchHsl);
+        material.color.setHSL(scratchHsl.h, scratchHsl.s * 0.15, scratchHsl.l);
       }
       if (name === 'Sensor_Status') {
         if (status !== 'ok') material.color.set(statusColors[status]);
@@ -68,8 +69,8 @@ export const RackModel = ({ config, tiltX, tiltY, status, impact }: Props) => {
   }, [rack, colorsKey, status, invalidate]);
 
   useEffect(() => {
-    if (impact && impact.ts !== lastImpactTs.current) {
-      lastImpactTs.current = impact.ts;
+    if (impact && impact.timestamp !== lastImpactTimestamp.current) {
+      lastImpactTimestamp.current = impact.timestamp;
       // The firmware only reports the magnitude, so real impacts get a random direction
       const angle = Math.random() * Math.PI * 2;
       const [x, z] = impact.direction ?? [Math.cos(angle), Math.sin(angle)];

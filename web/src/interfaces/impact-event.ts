@@ -1,4 +1,4 @@
 export interface ImpactEvent {
-  ts: number;
+  timestamp: number;
   impactG: number;
 }

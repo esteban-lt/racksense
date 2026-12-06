@@ -93,17 +93,10 @@ export const buildAlarmsByDay = (alarms: Alarm[], days: number, now = Date.now()
     ...Object.fromEntries(types.map((_, typeIndex) => [`type${typeIndex}`, 0])),
   })) as Record<string, number>[];
 
-  alarms.forEach(({ type, createdTs }) => {
-    const row = rows[differenceInCalendarDays(createdTs, start)];
+  alarms.forEach(({ type, createdAt }) => {
+    const row = rows[differenceInCalendarDays(createdAt, start)];
     if (row) row[`type${types.indexOf(type)}`]++;
   });
 
   return { rows, types };
 };
-
-export const signalLabel = (rssi: number) => (rssi >= -60 ? 'Buena' : rssi >= -75 ? 'Regular' : 'Débil');
-
-const compareVersions = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
-
-export const latestFirmware = (versions: (string | undefined)[]) =>
-  versions.filter((version): version is string => !!version).sort(compareVersions).at(-1);

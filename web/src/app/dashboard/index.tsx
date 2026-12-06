@@ -77,14 +77,12 @@ const Index = () => {
             <AttentionCard summaries={summaries} />
             <RecentActivityCard summaries={summaries} />
           </div>
-        </>
-      )}
 
-      {!isLoading && !isError && (
-        <div className="grid gap-4 xl:grid-cols-2">
-          <TiltByRackChart summaries={summaries} />
-          <AlarmsByDayChart />
-        </div>
+          <div className="grid gap-4 xl:grid-cols-2">
+            <TiltByRackChart summaries={summaries} />
+            <AlarmsByDayChart />
+          </div>
+        </>
       )}
 
       <RecentAlarmsCard />

@@ -4,11 +4,8 @@ import { getRackSummaryAction } from './get-rack-summary-action';
 import { getRfidLinksAction } from './get-rfid-links-action';
 
 export const getRacksAction = async (pageSize: number = 50, page: number = 0): Promise<RackSummary[]> => {
-  const validatedPageSize = (pageSize > 0) ? pageSize : 50;
-  const validatedPage = (page >= 0) ? page : 0;
-
   const [assets, links] = await Promise.all([
-    rackApi.getAssets(validatedPageSize, validatedPage),
+    rackApi.getAssets(pageSize, page),
     getRfidLinksAction(),
   ]);
 

@@ -11,7 +11,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import type { Operator } from '@/interfaces/operator';
-import { operatorLabel, removeOperator } from '@/lib/operators';
+import { removeOperator } from '@/lib/operators';
 import { useOperators } from '../hooks/use-operators';
 import { useSaveOperators } from '../hooks/use-save-operators';
 import { notifySaved, notifySaveFailed } from './notify-saved';
@@ -37,7 +37,7 @@ export const RemoveOperatorDialog = ({ operator }: { operator: Operator }) => {
         <DialogHeader>
           <DialogTitle>Quitar operador</DialogTitle>
           <DialogDescription>
-            La credencial de {operatorLabel(operator, operator.uid)} dejará de confirmar cambios de estado en todos los
+            La credencial de {operator.name || operator.uid} dejará de confirmar cambios de estado en todos los
             nodos. Su actividad pasada se conserva.
           </DialogDescription>
         </DialogHeader>

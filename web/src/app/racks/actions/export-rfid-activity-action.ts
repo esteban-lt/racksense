@@ -5,7 +5,7 @@ import { channelLabel, serviceStateLabels } from '@/lib/service-state';
 import { exportFileName, exportToXlsx, toExcelDate, type ExportColumn } from '@/lib/xlsx-export';
 
 export const rfidActivityColumns = (operatorByUid: Map<string, Operator>): ExportColumn<RfidActivity>[] => [
-  { header: 'Fecha y hora', width: 20, value: (row) => toExcelDate(row.ts) },
+  { header: 'Fecha y hora', width: 20, value: (row) => toExcelDate(row.timestamp) },
   { header: 'Credencial', width: 18, value: (row) => row.uid },
   { header: 'Operador', width: 24, value: (row) => operatorByUid.get(row.uid)?.name },
   { header: 'Acceso permitido', width: 16, value: (row) => (row.granted ? 'Sí' : 'No') },

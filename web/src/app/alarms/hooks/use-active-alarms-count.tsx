@@ -10,7 +10,7 @@ export const useActiveAlarmsCount = () => {
   useEffect(() => {
     let previousCount: number | undefined;
 
-    return alarmSocket.subscribeToActiveCount((nextCount) => {
+    return alarmSocket.subscribeToCount(['ACTIVE'], (nextCount) => {
       // Any count change (raised, cleared, acked) refreshes the alarm tables
       if (previousCount !== undefined && nextCount !== previousCount) {
         queryClient.invalidateQueries({ queryKey: ['alarms'] });

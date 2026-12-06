@@ -22,89 +22,109 @@ const MOTION = {
   cargoMaxSlide: 0.035,
 };
 
+// Below these the motion is considered settled
+const POSITION_EPSILON = 1e-5;
+const VELOCITY_EPSILON = 1e-4;
+
+// Longer frames are integrated in several steps of at most this length
+const MAX_STEP_SECONDS = 1 / 240;
+
 interface Oscillator {
-  x: number;
-  v: number;
+  position: number;
+  velocity: number;
 }
 
 const TAU = Math.PI * 2;
-const oscillator = (): Oscillator => ({ x: 0, v: 0 });
+const oscillator = (): Oscillator => ({ position: 0, velocity: 0 });
 const axes = () => ({ x: oscillator(), z: oscillator() });
 
-const spring = (o: Oscillator, target: number, hz: number, damping: number, dt: number, drive = 0) => {
-  const w = TAU * hz;
-  const acceleration = -w * w * (o.x - target) - 2 * damping * w * o.v + drive;
-  o.v += acceleration * dt;
-  o.x += o.v * dt;
+// Damped spring step (semi-implicit Euler); returns the acceleration so it can drive other springs
+const spring = (state: Oscillator, target: number, hz: number, damping: number, deltaSeconds: number, drive = 0) => {
+  const angularFrequency = TAU * hz;
+  const acceleration =
+    -angularFrequency * angularFrequency * (state.position - target) - 2 * damping * angularFrequency * state.velocity + drive;
+  state.velocity += acceleration * deltaSeconds;
+  state.position += state.velocity * deltaSeconds;
   return acceleration;
 };
 
 export const createRackMotion = () => {
-  const C = MOTION;
-  const tilt = axes(), sway = axes(), ring = axes();
+  const tilt = axes();
+  const sway = axes();
+  const ring = axes();
   const target = { x: 0, z: 0 };
-  const cargo = new Map<number, ReturnType<typeof axes>>();
+  const cargoByLevel = new Map<number, ReturnType<typeof axes>>();
   let levels: { level: number; height: number }[] = [];
 
   return {
     setLevels(heights: number[]) {
-      levels = heights.map((height, i) => ({ level: i + 1, height }));
-      cargo.clear();
-      for (const { level } of levels) cargo.set(level, axes());
+      levels = heights.map((height, index) => ({ level: index + 1, height }));
+      cargoByLevel.clear();
+      for (const { level } of levels) cargoByLevel.set(level, axes());
     },
 
     // Lean in degrees: around X (front/back) and around Z (left/right)
-    setTilt(xDeg: number, zDeg: number) {
-      target.x = (xDeg * Math.PI) / 180;
-      target.z = (zDeg * Math.PI) / 180;
+    setTilt(xDegrees: number, zDegrees: number) {
+      target.x = (xDegrees * Math.PI) / 180;
+      target.z = (zDegrees * Math.PI) / 180;
     },
 
-    // Impact of `g` pushing the rack along (dirX, dirZ)
-    hit(dirX: number, dirZ: number, g: number) {
-      const n = Math.hypot(dirX, dirZ) || 1, ux = dirX / n, uz = dirZ / n;
-      sway.x.v += ux * g * C.swayPerG * TAU * C.swayHz;
-      sway.z.v += uz * g * C.swayPerG * TAU * C.swayHz;
-      ring.x.v += ux * g * C.ringPerG * TAU * C.ringHz;
-      ring.z.v += uz * g * C.ringPerG * TAU * C.ringHz;
+    // Impact of `g` pushing the rack along (directionX, directionZ)
+    hit(directionX: number, directionZ: number, g: number) {
+      const length = Math.hypot(directionX, directionZ) || 1;
+      const unitX = directionX / length;
+      const unitZ = directionZ / length;
+      sway.x.velocity += unitX * g * MOTION.swayPerG * TAU * MOTION.swayHz;
+      sway.z.velocity += unitZ * g * MOTION.swayPerG * TAU * MOTION.swayHz;
+      ring.x.velocity += unitX * g * MOTION.ringPerG * TAU * MOTION.ringHz;
+      ring.z.velocity += unitZ * g * MOTION.ringPerG * TAU * MOTION.ringHz;
     },
 
-    step(dt: number) {
-      let left = Math.min(dt, 0.1);
-      while (left > 1e-6) {
-        const h = Math.min(left, 1 / 240);
-        left -= h;
-        spring(tilt.x, target.x, C.tiltHz, C.tiltDamping, h);
-        spring(tilt.z, target.z, C.tiltHz, C.tiltDamping, h);
-        const ax = spring(sway.x, 0, C.swayHz, C.swayDamping, h) + spring(ring.x, 0, C.ringHz, C.ringDamping, h);
-        const az = spring(sway.z, 0, C.swayHz, C.swayDamping, h) + spring(ring.z, 0, C.ringHz, C.ringDamping, h);
+    step(deltaSeconds: number) {
+      let remaining = Math.min(deltaSeconds, 0.1);
+      while (remaining > 1e-6) {
+        const stepSeconds = Math.min(remaining, MAX_STEP_SECONDS);
+        remaining -= stepSeconds;
+        spring(tilt.x, target.x, MOTION.tiltHz, MOTION.tiltDamping, stepSeconds);
+        spring(tilt.z, target.z, MOTION.tiltHz, MOTION.tiltDamping, stepSeconds);
+        const frameAccelerationX =
+          spring(sway.x, 0, MOTION.swayHz, MOTION.swayDamping, stepSeconds) + spring(ring.x, 0, MOTION.ringHz, MOTION.ringDamping, stepSeconds);
+        const frameAccelerationZ =
+          spring(sway.z, 0, MOTION.swayHz, MOTION.swayDamping, stepSeconds) + spring(ring.z, 0, MOTION.ringHz, MOTION.ringDamping, stepSeconds);
         // each shelf accelerates in proportion to its height; cargo lags behind it
         for (const { level, height } of levels) {
-          const c = cargo.get(level)!;
-          spring(c.x, 0, C.cargoHz, C.cargoDamping, h, -ax * height);
-          spring(c.z, 0, C.cargoHz, C.cargoDamping, h, -az * height);
+          const cargo = cargoByLevel.get(level)!;
+          spring(cargo.x, 0, MOTION.cargoHz, MOTION.cargoDamping, stepSeconds, -frameAccelerationX * height);
+          spring(cargo.z, 0, MOTION.cargoHz, MOTION.cargoDamping, stepSeconds, -frameAccelerationZ * height);
         }
       }
     },
 
     // True while something is still moving (lets the scene render on demand)
     active() {
-      const e = 1e-5;
-      return Math.abs(tilt.x.x - target.x) > e || Math.abs(tilt.z.x - target.z) > e ||
-        [tilt.x, tilt.z, sway.x, sway.z, ring.x, ring.z].some((o) => Math.abs(o.v) > 1e-4) ||
-        Math.abs(sway.x.x) > e || Math.abs(sway.z.x) > e;
+      return (
+        Math.abs(tilt.x.position - target.x) > POSITION_EPSILON ||
+        Math.abs(tilt.z.position - target.z) > POSITION_EPSILON ||
+        [tilt.x, tilt.z, sway.x, sway.z, ring.x, ring.z].some((state) => Math.abs(state.velocity) > VELOCITY_EPSILON) ||
+        Math.abs(sway.x.position) > POSITION_EPSILON ||
+        Math.abs(sway.z.position) > POSITION_EPSILON
+      );
     },
 
     apply(tiltGroup: Object3D, swayGroup: Object3D, rackRoot: Object3D) {
-      tiltGroup.rotation.set(tilt.x.x, 0, tilt.z.x);
-      const sx = sway.x.x + ring.x.x, sz = sway.z.x + ring.z.x;
+      tiltGroup.rotation.set(tilt.x.position, 0, tilt.z.position);
+      const shearX = sway.x.position + ring.x.position;
+      const shearZ = sway.z.position + ring.z.position;
       swayGroup.matrixAutoUpdate = false;
-      swayGroup.matrix.set(1, sx, 0, 0,  0, 1, 0, 0,  0, sz, 1, 0,  0, 0, 0, 1);
+      swayGroup.matrix.set(1, shearX, 0, 0,  0, 1, 0, 0,  0, shearZ, 1, 0,  0, 0, 0, 1);
       swayGroup.matrixWorldNeedsUpdate = true;
 
-      const slide = (value: number) => Math.max(-C.cargoMaxSlide, Math.min(C.cargoMaxSlide, value));
+      const slide = (value: number) => Math.max(-MOTION.cargoMaxSlide, Math.min(MOTION.cargoMaxSlide, value));
       for (const mesh of rackRoot.getObjectByName('Cargo')?.children ?? []) {
-        const c = cargo.get(mesh.userData.level);
-        if (c) { mesh.position.x = slide(c.x.x); mesh.position.z = slide(c.z.x); }
+        const cargo = cargoByLevel.get(mesh.userData.level);
+        if (!cargo) continue;
+        mesh.position.x = slide(cargo.x.position);
+        mesh.position.z = slide(cargo.z.position);
       }
     },
   };

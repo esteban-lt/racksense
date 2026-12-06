@@ -15,7 +15,7 @@ const IDLE_CLOSE_DELAY_MS = 1_000;
 
 let socket: WebSocket | null = null;
 let status: SocketStatus = 'disconnected';
-let nextCmdId = 1;
+let nextCommandId = 1;
 let reconnectAttempts = 0;
 let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -32,10 +32,10 @@ const tokenExpiresSoon = (token: string) => {
   return exp * 1000 - Date.now() < 60_000;
 };
 
-const toCommand = (cmdId: number, { command }: Subscription) => ({ ...command, cmdId });
+const toCommand = (commandId: number, { command }: Subscription) => ({ ...command, cmdId: commandId });
 
-const send = (cmds: SocketCommand[]) => {
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ cmds }));
+const send = (commands: SocketCommand[]) => {
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ cmds: commands }));
 };
 
 const scheduleReconnect = () => {
@@ -71,7 +71,7 @@ const connect = async () => {
     setStatus('connected');
     socket?.send(JSON.stringify({
       authCmd: { cmdId: 0, token: authToken },
-      cmds: [...subscriptions].map(([cmdId, subscription]) => toCommand(cmdId, subscription)),
+      cmds: [...subscriptions].map(([commandId, subscription]) => toCommand(commandId, subscription)),
     }));
   };
 
@@ -89,18 +89,18 @@ const connect = async () => {
 
 export const thingsboardSocket = {
   subscribe: (command: SocketCommand, onMessage: (message: SocketMessage) => void) => {
-    const cmdId = nextCmdId++;
+    const commandId = nextCommandId++;
     const subscription = { command, onMessage };
 
     clearTimeout(idleTimer);
-    subscriptions.set(cmdId, subscription);
+    subscriptions.set(commandId, subscription);
 
-    if (socket) send([toCommand(cmdId, subscription)]);
+    if (socket) send([toCommand(commandId, subscription)]);
     else connect();
 
     return () => {
-      subscriptions.delete(cmdId);
-      send([{ type: `${command.type}_UNSUBSCRIBE`, cmdId }]);
+      subscriptions.delete(commandId);
+      send([{ type: `${command.type}_UNSUBSCRIBE`, cmdId: commandId }]);
 
       // Close when idle; the delay avoids reconnecting on quick remounts
       if (!subscriptions.size) idleTimer = setTimeout(thingsboardSocket.disconnect, IDLE_CLOSE_DELAY_MS);

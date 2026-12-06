@@ -1,10 +1,10 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { session, type SessionTokens } from './session';
 
-const TB_API_URL = import.meta.env.VITE_TB_API_URL;
+const THINGSBOARD_API_URL = import.meta.env.VITE_TB_API_URL;
 
 export const thingsboardClient = axios.create({
-  baseURL: TB_API_URL,
+  baseURL: THINGSBOARD_API_URL,
   timeout: 10_000,
   headers: {
     'Content-Type': 'application/json',
@@ -21,7 +21,7 @@ let refreshRequest: Promise<SessionTokens> | null = null;
 
 export const refreshSession = () => {
   refreshRequest ??= axios
-    .post<SessionTokens>(`${TB_API_URL}/api/auth/token`, { refreshToken: session.getRefreshToken() })
+    .post<SessionTokens>(`${THINGSBOARD_API_URL}/api/auth/token`, { refreshToken: session.getRefreshToken() })
     .then(({ data }) => {
       session.save(data);
       return data;

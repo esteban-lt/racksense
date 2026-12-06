@@ -11,7 +11,7 @@ export const TiltSparkline = ({ nodeId }: { nodeId: string }) => {
   if (data.length < 2) return null;
 
   return (
-    <ChartContainer config={chartConfig} className="aspect-auto h-10 w-full">
+    <ChartContainer config={chartConfig} className="aspect-auto h-10">
       <LineChart data={data}>
         <YAxis hide domain={['dataMin', 'dataMax']} />
         <Line dataKey="tilt" stroke="var(--color-tilt)" dot={false} isAnimationActive={false} />

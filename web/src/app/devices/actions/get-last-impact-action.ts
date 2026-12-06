@@ -5,5 +5,5 @@ export const getLastImpactAction = async (deviceId: string): Promise<ImpactEvent
   const telemetry = await deviceApi.getLatestTelemetry(deviceId, ['impact_g']);
   const impact = telemetry.impact_g?.[0];
 
-  return impact ? { ts: impact.ts, impactG: Number(impact.value) } : undefined;
+  return impact ? { timestamp: impact.ts, impactG: Number(impact.value) } : undefined;
 }

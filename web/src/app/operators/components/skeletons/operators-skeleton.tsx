@@ -1,7 +1,7 @@
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn, range } from '@/lib/utils';
-import { LineSkeleton } from './line-skeleton';
+import { LineSkeleton } from '@/components/skeletons/line-skeleton';
 
 // Nombre, Credencial, Fecha de alta, Acción
 const headerWidths = ['w-13.5', 'w-18', 'w-22.5', 'w-11.5'];
@@ -30,7 +30,7 @@ const TableSkeleton = () => {
             <TableRow key={row}>
               {cellBars.map((bar) => (
                 <TableCell key={bar}>
-                  <LineSkeleton className="h-5" bar={bar} />
+                  <LineSkeleton className="h-5" barClassName={bar} />
                 </TableCell>
               ))}
               <TableCell>
@@ -52,7 +52,7 @@ export const OperatorsSkeleton = () => {
   return (
     <>
       <TableSkeleton />
-      <LineSkeleton className="h-5" bar="h-3.5 w-66.5" />
+      <LineSkeleton className="h-5" barClassName="h-3.5 w-66.5" />
     </>
   );
 }

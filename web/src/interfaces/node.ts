@@ -6,7 +6,7 @@ export interface Node {
   firmwareVersion?: string;
   calibrated?: boolean;
   isActive: boolean;
-  lastActivityTs?: number;
+  lastActivityAt?: number;
   rackId?: string;
   rackName?: string;
 }

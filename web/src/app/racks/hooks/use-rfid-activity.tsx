@@ -12,10 +12,10 @@ const rfidActivityQuery = (nodeId: string) => ({
 
 const useLiveRfidActivity = (nodeIds: string[]) => {
   const queryClient = useQueryClient();
-  const ids = nodeIds.join(',');
+  const nodeIdsKey = nodeIds.join(',');
 
   useEffect(() => {
-    const unsubscribes = ids.split(',').filter(Boolean).map((nodeId) =>
+    const unsubscribes = nodeIdsKey.split(',').filter(Boolean).map((nodeId) =>
       rackSocket.subscribeToNodeKeys(
         nodeId,
         RFID_ACTIVITY_KEYS.map((key) => ({ type: 'TIME_SERIES', key })),
@@ -23,7 +23,7 @@ const useLiveRfidActivity = (nodeIds: string[]) => {
       ),
     );
     return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
-  }, [queryClient, ids]);
+  }, [queryClient, nodeIdsKey]);
 };
 
 export const useRfidActivity = (nodeId: string) => {
@@ -40,7 +40,7 @@ export const useRecentRfidActivity = (nodeIds: string[], limit: number) => {
       isLoading: results.some(({ isLoading }) => isLoading),
       activity: results
         .flatMap(({ data = [] }, index): (RfidActivity & { nodeId: string })[] => data.map((row) => ({ ...row, nodeId: nodeIds[index] })))
-        .sort((a, b) => b.ts - a.ts)
+        .sort((a, b) => b.timestamp - a.timestamp)
         .slice(0, limit),
     }),
   });

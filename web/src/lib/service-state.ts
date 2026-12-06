@@ -1,5 +1,6 @@
 import type { RackService } from '@/interfaces/rack-summary';
 import type { AssignStatus, ServiceRequest, ServiceRequestStatus, ServiceState } from '@/interfaces/node-control';
+import { parseJson } from './utils';
 
 // Keep in sync with SERVICE_REQUEST_MS and ASSIGN_WINDOW_MS in esp32/firmware/firmware.ino
 export const SERVICE_REQUEST_SECONDS = 30;
@@ -22,7 +23,6 @@ export const serviceStateBadgeVariants = {
   maintenance: 'secondary',
 } as const;
 
-// Where a change was requested from
 export const channelLabels: Record<string, string> = {
   web: 'Web',
   mobile: 'App móvil',
@@ -41,16 +41,8 @@ export const parseServiceState = (value: unknown): ServiceState =>
 export const parseAssignStatus = (value: unknown): AssignStatus =>
   ASSIGN_STATUSES.includes(value as AssignStatus) ? (value as AssignStatus) : 'idle';
 
-const parseJson = (value: string) => {
-  try {
-    return JSON.parse(value) as unknown;
-  } catch {
-    return undefined;
-  }
-};
-
 // The REST API returns the attribute as an object, the socket as a JSON string.
-// The node's own ts is 0 without NTP, so the time comes from the attribute update.
+// The node's own timestamp is 0 without NTP, so the time comes from the attribute update.
 export const parseServiceRequest = (value: unknown, updatedAt: number): ServiceRequest | undefined => {
   const raw = typeof value === 'string' ? parseJson(value) : value;
   if (!raw || typeof raw !== 'object') return undefined;

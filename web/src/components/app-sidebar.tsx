@@ -1,5 +1,4 @@
-import * as React from 'react';
-
+import type { ComponentProps } from 'react';
 import { useActiveAlarmsCount } from '@/app/alarms/hooks/use-active-alarms-count';
 import { AppBrand } from '@/components/app-brand';
 import { NavMain } from '@/components/nav-main';
@@ -19,39 +18,37 @@ import {
   LayoutDashboardIcon,
 } from 'lucide-react';
 
-const data = {
-  navMain: [
-    {
-      title: 'Dashboard',
-      url: '/',
-      icon: <LayoutDashboardIcon />,
-    },
-    {
-      title: 'Racks',
-      url: '/racks',
-      icon: <BoxesIcon />,
-    },
-    {
-      title: 'Dispositivos',
-      url: '/devices',
-      icon: <CpuIcon />,
-    },
-    {
-      title: 'Operadores',
-      url: '/operators',
-      icon: <IdCardIcon />,
-    },
-    {
-      title: 'Alarmas',
-      url: '/alarms',
-      icon: <BellRingIcon />,
-    },
-  ],
-};
+const navigationItems = [
+  {
+    title: 'Dashboard',
+    url: '/',
+    icon: <LayoutDashboardIcon />,
+  },
+  {
+    title: 'Racks',
+    url: '/racks',
+    icon: <BoxesIcon />,
+  },
+  {
+    title: 'Dispositivos',
+    url: '/devices',
+    icon: <CpuIcon />,
+  },
+  {
+    title: 'Operadores',
+    url: '/operators',
+    icon: <IdCardIcon />,
+  },
+  {
+    title: 'Alarmas',
+    url: '/alarms',
+    icon: <BellRingIcon />,
+  },
+];
 
-export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
   const activeAlarms = useActiveAlarmsCount();
-  const navItems = data.navMain.map((item) =>
+  const navItems = navigationItems.map((item) =>
     item.url === '/alarms' ? { ...item, badge: activeAlarms } : item,
   );
 

@@ -6,11 +6,8 @@ import { getRfidLinksAction } from '@/app/racks/actions/get-rfid-links-action';
 import { getLatestTelemetrySampleAction } from './get-latest-telemetry-sample-action';
 
 export const getDevicesAction = async (pageSize: number = 50, page: number = 0): Promise<NodeSummary[]> => {
-  const validatedPageSize = (pageSize > 0) ? pageSize : 50;
-  const validatedPage = (page >= 0) ? page : 0;
-
   const [devices, links] = await Promise.all([
-    deviceApi.getDevices(validatedPageSize, validatedPage),
+    deviceApi.getDevices(pageSize, page),
     getRfidLinksAction(),
   ]);
 
@@ -20,7 +17,7 @@ export const getDevicesAction = async (pageSize: number = 50, page: number = 0):
       const attribute = toAttributes(attributes);
       const rack = links.rackByNodeId[device.id.id];
       const latest = attribute.active === true ? await getLatestTelemetrySampleAction(device.id.id) : undefined;
-      const isActive = latest !== undefined && !isStale(latest.ts, Date.now());
+      const isActive = latest !== undefined && !isStale(latest.timestamp, Date.now());
 
       return {
         node: {
@@ -31,7 +28,7 @@ export const getDevicesAction = async (pageSize: number = 50, page: number = 0):
           firmwareVersion: attribute.firmware_version ? String(attribute.firmware_version) : undefined,
           calibrated: attribute.calibrated === undefined ? undefined : attribute.calibrated === true,
           isActive,
-          lastActivityTs: attribute.lastActivityTime ? Number(attribute.lastActivityTime) : undefined,
+          lastActivityAt: attribute.lastActivityTime ? Number(attribute.lastActivityTime) : undefined,
           rackId: rack?.id,
           rackName: rack?.name,
         },

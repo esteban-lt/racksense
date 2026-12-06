@@ -66,7 +66,7 @@ export const ThresholdsCard = ({ nodeId, thresholds }: Props) => {
           <FieldGroup>
             <ThresholdField
               control={form.control}
-              name="tiltWarnDeg"
+              name="tiltWarningDeg"
               label="Advertencia (°)"
               description={`Entre ${THRESHOLD_LIMITS.tiltMinDeg}° y ${THRESHOLD_LIMITS.tiltMaxDeg}°`}
               triggerAlso="tiltAlarmDeg"

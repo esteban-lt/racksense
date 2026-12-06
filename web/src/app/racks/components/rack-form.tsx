@@ -80,7 +80,7 @@ export const RackForm = ({ rack, onSaved }: Props) => {
               <div key={tag.uid} className="flex items-center justify-between gap-2 text-sm">
                 <span>
                   <span className="font-mono">{tag.uid}</span>
-                  <span className="text-muted-foreground"> · {tag.nodeName} · {formatDate(tag.ts)}</span>
+                  <span className="text-muted-foreground"> · {tag.nodeName} · {formatDate(tag.timestamp)}</span>
                 </span>
                 <Button
                   type="button"

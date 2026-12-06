@@ -37,7 +37,8 @@ interface Props {
   status: RackStatus;
 }
 
-const channelLabels: Record<string, string> = {
+// Phrased to complete "pedido desde ..."
+const requestChannelPhrases: Record<string, string> = {
   web: 'la web',
   mobile: 'la app móvil',
   ble: 'Bluetooth',
@@ -52,19 +53,19 @@ const RequestMessage = ({ control, now }: { control: NodeControl; now: number })
 
   const target = serviceStateLabels[request.to];
   if (request.status === 'waiting') {
-    const left = secondsLeft(request.updatedAt, SERVICE_REQUEST_SECONDS, now);
-    if (left > 0) {
+    const secondsRemaining = secondsLeft(request.updatedAt, SERVICE_REQUEST_SECONDS, now);
+    if (secondsRemaining > 0) {
       return (
         <p className="text-sm">
-          Cambio a <strong>{target}</strong> pedido desde {channelLabels[request.channel] ?? request.channel}. Pasa una
-          credencial de operador por el lector del nodo. Quedan {left} s.
+          Cambio a <strong>{target}</strong> pedido desde {requestChannelPhrases[request.channel] ?? request.channel}. Pasa una
+          credencial de operador por el lector del nodo. Quedan {secondsRemaining} s.
         </p>
       );
     }
     // The node reports the result right when the window ends; without it, it probably lost its connection
-    const overdue = now - (request.updatedAt + SERVICE_REQUEST_SECONDS * 1000);
-    if (overdue < NODE_REPLY_GRACE_MS) return <p className="text-sm">Esperando la respuesta del nodo...</p>;
-    if (!isRecent(request.updatedAt + SERVICE_REQUEST_SECONDS * 1000, now)) return null;
+    const windowEnd = request.updatedAt + SERVICE_REQUEST_SECONDS * 1000;
+    if (now - windowEnd < NODE_REPLY_GRACE_MS) return <p className="text-sm">Esperando la respuesta del nodo...</p>;
+    if (!isRecent(windowEnd, now)) return null;
     return (
       <p className="text-sm text-muted-foreground">
         El nodo no informó el resultado del cambio a {target}; puede que se haya desconectado.
@@ -82,10 +83,10 @@ const AssignMessage = ({ control, now }: { control: NodeControl; now: number }) 
   const { assignStatus, assignUpdatedAt } = control;
 
   if (assignStatus === 'waiting' && assignUpdatedAt) {
-    const left = secondsLeft(assignUpdatedAt, ASSIGN_WINDOW_SECONDS, now);
+    const secondsRemaining = secondsLeft(assignUpdatedAt, ASSIGN_WINDOW_SECONDS, now);
     return (
       <p className="text-sm">
-        {left > 0 ? `Acerca el tag del rack al lector del nodo. Quedan ${left} s.` : 'Esperando la respuesta del nodo...'}
+        {secondsRemaining > 0 ? `Acerca el tag del rack al lector del nodo. Quedan ${secondsRemaining} s.` : 'Esperando la respuesta del nodo...'}
       </p>
     );
   }
@@ -102,31 +103,31 @@ export const ServiceStateCard = ({ nodeId, status }: Props) => {
   useLiveNodeControl(nodeId);
   const { mutate, isPending, isError, error } = useSendNodeCommand(nodeId);
 
-  const [changeOpen, setChangeOpen] = useState(false);
-  const [assignOpen, setAssignOpen] = useState(false);
+  const [isChangeDialogOpen, setIsChangeDialogOpen] = useState(false);
+  const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [target, setTarget] = useState<ServiceState | null>(null);
   const [reason, setReason] = useState('');
 
-  const offline = status === 'offline';
-  const current = control?.serviceState ?? 'operational';
+  const isOffline = status === 'offline';
+  const currentState = control?.serviceState ?? 'operational';
   const request = control?.serviceRequest;
   // Once the window is over there is nothing left to cancel on the node
-  const waiting = request?.status === 'waiting' && secondsLeft(request.updatedAt, SERVICE_REQUEST_SECONDS, now) > 0;
-  const assigning = control?.assignStatus === 'waiting';
-  const targetItems = SERVICE_STATES.filter((state) => state !== current).map((state) => ({
+  const isWaiting = request?.status === 'waiting' && secondsLeft(request.updatedAt, SERVICE_REQUEST_SECONDS, now) > 0;
+  const isAssigning = control?.assignStatus === 'waiting';
+  const targetItems = SERVICE_STATES.filter((state) => state !== currentState).map((state) => ({
     value: state,
     label: serviceStateLabels[state],
   }));
 
-  const openChange = () => {
+  const openChangeDialog = () => {
     setTarget(null);
     setReason('');
-    setChangeOpen(true);
+    setIsChangeDialogOpen(true);
   };
 
   const requestChange = () => {
     if (!target) return;
-    mutate({ method: 'requestServiceState', to: target, reason: reason.trim() }, { onSuccess: () => setChangeOpen(false) });
+    mutate({ method: 'requestServiceState', to: target, reason: reason.trim() }, { onSuccess: () => setIsChangeDialogOpen(false) });
   };
 
   return (
@@ -134,35 +135,35 @@ export const ServiceStateCard = ({ nodeId, status }: Props) => {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           Estado de servicio
-          <Badge variant={serviceStateBadgeVariants[current]}>{serviceStateLabels[current]}</Badge>
+          <Badge variant={serviceStateBadgeVariants[currentState]}>{serviceStateLabels[currentState]}</Badge>
         </CardTitle>
         <CardDescription>
           Cada cambio se confirma pasando una credencial de operador por el lector del nodo.
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+      <CardContent className="grid gap-3">
         {control && <RequestMessage control={control} now={now} />}
         {control && <AssignMessage control={control} now={now} />}
 
         <div className="flex flex-wrap gap-2">
-          {waiting ? (
-            <Button variant="outline" disabled={offline || isPending} onClick={() => mutate({ method: 'cancelServiceRequest' })}>
+          {isWaiting ? (
+            <Button variant="outline" disabled={isOffline || isPending} onClick={() => mutate({ method: 'cancelServiceRequest' })}>
               Cancelar cambio
             </Button>
           ) : (
-            <Button variant="outline" disabled={offline || isPending || !control} onClick={openChange}>
+            <Button variant="outline" disabled={isOffline || isPending || !control} onClick={openChangeDialog}>
               Cambiar estado
             </Button>
           )}
-          <Button variant="outline" disabled={offline || isPending || assigning} onClick={() => setAssignOpen(true)}>
+          <Button variant="outline" disabled={isOffline || isPending || isAssigning} onClick={() => setIsAssignDialogOpen(true)}>
             Asignar tag
           </Button>
         </div>
 
-        {offline && <p className="text-sm text-muted-foreground">El nodo está sin conexión; los cambios no están disponibles.</p>}
+        {isOffline && <p className="text-sm text-muted-foreground">El nodo está sin conexión; los cambios no están disponibles.</p>}
         {isError && <p className="text-sm text-destructive">{nodeCommandErrorMessage(error)}</p>}
 
-        <Dialog open={changeOpen} onOpenChange={setChangeOpen}>
+        <Dialog open={isChangeDialogOpen} onOpenChange={setIsChangeDialogOpen}>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Cambiar estado de servicio</DialogTitle>
@@ -206,7 +207,7 @@ export const ServiceStateCard = ({ nodeId, status }: Props) => {
           </DialogContent>
         </Dialog>
 
-        <Dialog open={assignOpen} onOpenChange={setAssignOpen}>
+        <Dialog open={isAssignDialogOpen} onOpenChange={setIsAssignDialogOpen}>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Asignar tag del rack</DialogTitle>
@@ -221,7 +222,7 @@ export const ServiceStateCard = ({ nodeId, status }: Props) => {
                 disabled={isPending}
                 onClick={() => {
                   mutate({ method: 'assignRack' });
-                  setAssignOpen(false);
+                  setIsAssignDialogOpen(false);
                 }}
               >
                 Abrir ventana

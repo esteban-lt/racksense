@@ -17,20 +17,20 @@ export const getRfidLinksAction = async (): Promise<RfidLinks> => {
       id: entityId.id,
       name: latest.ENTITY_FIELD?.name?.value ?? '',
       uid: latest.CLIENT_ATTRIBUTE?.rack_uid?.value.toUpperCase() ?? '',
-      ts: latest.CLIENT_ATTRIBUTE?.rack_uid?.ts ?? 0,
+      timestamp: latest.CLIENT_ATTRIBUTE?.rack_uid?.ts ?? 0,
     }))
     .filter((reading) => reading.uid)
-    .sort((a, b) => b.ts - a.ts);
+    .sort((a, b) => b.timestamp - a.timestamp);
 
   const nodeByRackId: Record<string, LinkedEntity> = {};
   const rackByNodeId: Record<string, LinkedEntity> = {};
   const detectedTags = new Map<string, DetectedTag>();
 
-  readings.forEach(({ id, name, uid, ts }) => {
+  readings.forEach(({ id, name, uid, timestamp }) => {
     const rack = rackByUid.get(uid);
 
     if (!rack) {
-      if (!detectedTags.has(uid)) detectedTags.set(uid, { uid, nodeName: name, ts });
+      if (!detectedTags.has(uid)) detectedTags.set(uid, { uid, nodeName: name, timestamp });
       return;
     }
 

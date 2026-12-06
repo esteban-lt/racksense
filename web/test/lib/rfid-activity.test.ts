@@ -17,7 +17,7 @@ describe('buildRfidActivity', () => {
 
     expect(rows).toEqual([
       {
-        ts: 1000,
+        timestamp: 1000,
         uid: 'AA',
         granted: true,
         action: 'service_change',
@@ -32,7 +32,7 @@ describe('buildRfidActivity', () => {
     const rows = buildRfidActivity([], [serviceEvent(5000, 'BB')]);
 
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ ts: 5000, uid: 'BB', granted: true, action: 'service_change' });
+    expect(rows[0]).toMatchObject({ timestamp: 5000, uid: 'BB', granted: true, action: 'service_change' });
   });
 
   it('does not join events from another badge or far apart in time', () => {
@@ -42,7 +42,7 @@ describe('buildRfidActivity', () => {
     );
 
     expect(rows).toHaveLength(3);
-    expect(rows.find((row) => row.ts === 1000 && row.uid === 'AA')?.change).toBeUndefined();
+    expect(rows.find((row) => row.timestamp === 1000 && row.uid === 'AA')?.change).toBeUndefined();
   });
 
   it('lists denied and plain reads newest first and skips unreadable values', () => {
@@ -51,7 +51,7 @@ describe('buildRfidActivity', () => {
       [],
     );
 
-    expect(rows.map(({ ts, granted }) => [ts, granted])).toEqual([[3000, false], [1000, true]]);
+    expect(rows.map(({ timestamp, granted }) => [timestamp, granted])).toEqual([[3000, false], [1000, true]]);
   });
 
   it('accepts values that already arrive as objects', () => {

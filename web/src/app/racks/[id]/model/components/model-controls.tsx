@@ -33,6 +33,12 @@ const cargoTypes = [
 
 const meters = (value: number) => `${value.toFixed(2)} m`;
 
+const postLabel = (index: number, lastIndex: number) => {
+  if (index === 0) return `Poste ${index + 1} (izquierda)`;
+  if (index === lastIndex) return `Poste ${index + 1} (derecha)`;
+  return `Poste ${index + 1}`;
+}
+
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <Card>
     <CardHeader>
@@ -67,7 +73,7 @@ export const ModelControls = ({ config, onChange }: Props) => {
 
   const posts = Array.from({ length: resolved.uprights }, (_, index) => ({
     value: index + 1,
-    label: `Poste ${index + 1}${index === 0 ? ' (izquierda)' : index === bays ? ' (derecha)' : ''}`,
+    label: postLabel(index, bays),
   }));
 
   return (

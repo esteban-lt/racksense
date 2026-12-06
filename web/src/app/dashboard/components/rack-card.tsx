@@ -19,10 +19,16 @@ const PendingRequest = ({ summary }: Props) => {
   const request = summary.service?.request;
   if (request?.status !== 'waiting') return null;
 
-  const left = secondsLeft(request.updatedAt, SERVICE_REQUEST_SECONDS, now);
-  if (!left) return null;
+  const secondsRemaining = secondsLeft(request.updatedAt, SERVICE_REQUEST_SECONDS, now);
+  if (!secondsRemaining) return null;
 
-  return <Badge variant="outline">Esperando credencial para {serviceStateLabels[request.to]} · {left} s</Badge>;
+  return <Badge variant="outline">Esperando credencial para {serviceStateLabels[request.to]} · {secondsRemaining} s</Badge>;
+}
+
+const nodeStatusLine = ({ rack, latest }: RackSummary) => {
+  if (!rack.nodeName) return 'Sin nodo asignado';
+  if (!latest) return `${rack.nodeName} sin enviar datos`;
+  return `Vibración: ${latest.vibrationRms.toFixed(2)} g | ${rack.nodeName}`;
 }
 
 export const RackCard = ({ summary }: Props) => {
@@ -55,14 +61,10 @@ export const RackCard = ({ summary }: Props) => {
         <div className="text-xs text-muted-foreground">
           {latest?.temperature !== undefined && <p>{latest.temperature.toFixed(1)} °C · {latest.humidity?.toFixed(0) ?? '—'} % humedad</p>}
           <p>
-            Último impacto: {lastImpact ? `${formatDate(lastImpact.ts)} | ${lastImpact.impactG} g` : 'sin registros recientes'}
+            Último impacto: {lastImpact ? `${formatDate(lastImpact.timestamp)} | ${lastImpact.impactG} g` : 'sin registros recientes'}
           </p>
-          <p>
-            {!rack.nodeName
-              ? 'Sin nodo asignado'
-              : latest ? `Vibración: ${latest.vibRms.toFixed(2)} g | ${rack.nodeName}` : `${rack.nodeName} sin enviar datos`}
-          </p>
-          {latest && <p>Actualizado <RelativeTime ts={latest.ts} /></p>}
+          <p>{nodeStatusLine(summary)}</p>
+          {latest && <p>Actualizado <RelativeTime timestamp={latest.timestamp} /></p>}
         </div>
       </CardContent>
     </Card>

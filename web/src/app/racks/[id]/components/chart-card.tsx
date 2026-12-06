@@ -5,25 +5,25 @@ import { Skeleton } from '@/components/ui/skeleton';
 interface Props {
   title: string;
   isEmpty: boolean;
-  isLoading: boolean;
+  isLoading?: boolean;
   emptyText?: string;
   children: ReactNode;
 }
 
-export const ChartCard = ({ title, isEmpty, isLoading, emptyText = 'Sin datos en este periodo.', children }: Props) => {
+const ChartCardBody = ({ isEmpty, isLoading, emptyText, children }: Omit<Props, 'title'>) => {
+  if (isLoading) return <Skeleton className="h-72" />;
+  if (isEmpty) return <p className="text-sm text-muted-foreground">{emptyText}</p>;
+  return children;
+}
+
+export const ChartCard = ({ title, emptyText = 'Sin datos en este periodo.', ...props }: Props) => {
   return (
     <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardContent>
-        {isLoading ? (
-          <Skeleton className="h-72" />
-        ) : isEmpty ? (
-          <p className="text-sm text-muted-foreground">{emptyText}</p>
-        ) : (
-          children
-        )}
+        <ChartCardBody emptyText={emptyText} {...props} />
       </CardContent>
     </Card>
   );

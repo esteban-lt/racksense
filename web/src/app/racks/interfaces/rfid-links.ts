@@ -6,7 +6,7 @@ export interface LinkedEntity {
 export interface DetectedTag {
   uid: string;
   nodeName: string;
-  ts: number;
+  timestamp: number;
 }
 
 export interface RfidLinks {

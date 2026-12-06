@@ -33,11 +33,11 @@ const outline = (config: RackModelConfig) => {
   const { width, depth, height, postSize, uprights } = resolveParams(config);
   const x = width / 2 - postSize / 2;
   const z = depth / 2 - postSize / 2;
-  const posts = Array.from({ length: uprights }, (_, i) => -x + (i * 2 * x) / (uprights - 1));
+  const postXs = Array.from({ length: uprights }, (_, index) => -x + (index * 2 * x) / (uprights - 1));
   const points: Point[] = [];
 
-  for (const px of posts) {
-    for (const pz of [-z, z]) points.push([px, 0, pz], [px, height, pz]);
+  for (const postX of postXs) {
+    for (const postZ of [-z, z]) points.push([postX, 0, postZ], [postX, height, postZ]);
   }
   for (const y of [...levelLayout(config).heights, height]) {
     points.push([-x, y, -z], [x, y, -z], [x, y, -z], [x, y, z], [x, y, z], [-x, y, z], [-x, y, z], [-x, y, -z]);
